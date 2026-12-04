@@ -22,8 +22,14 @@ export function tankState(tank, volume, sg, fsmMode = 'actual') {
   }
   let fsm = 0;
   if (v > 0) {
-    if (tank.fsmMode === 'actual' && fsmMode !== 'max') fsm = v >= tank.capacity ? 0 : inertia * sg;
-    else fsm = tank.maxInertia * sg; // consumables (and the 'max' option): maximum free-surface moment
+    const pressedFull = v >= tank.capacity;
+    if (tank.fsmMode === 'actual') {
+      // Cargo and ballast: no free surface when pressed full; otherwise the actual moment, or the
+      // tank's maximum with the 'max' option.
+      if (!pressedFull) fsm = (fsmMode === 'max' ? tank.maxInertia : inertia) * sg;
+    } else {
+      fsm = tank.maxInertia * sg; // consumables: maximum free-surface moment, as in the booklet
+    }
   }
   return { volume: v, fill, weight: v * sg, sg, lcg, vcg, tcg, level, fsm };
 }
@@ -43,8 +49,9 @@ export function loadCondition(model, condition) {
     const sg = entry.sg ?? tank.defaultSg;
     const volume = entry.volume ?? ((entry.fill ?? 0) / 100) * tank.capacity;
     const s = tankState(tank, volume, sg, condition.fsmMode);
-    // A booklet preset may carry the printed free-surface moment for the tank (taken as is).
-    if (Number.isFinite(entry.fsm)) s.fsm = entry.fsm;
+    // A booklet preset may carry the printed free-surface moment for the tank (taken as is); the
+    // 'max' option replaces it with the tank's maximum.
+    if (Number.isFinite(entry.fsm) && condition.fsmMode !== 'max') s.fsm = entry.fsm;
     if (s.weight <= 0 && !(s.fsm > 0)) continue;
     items.push({ id, name: tank.name, group: tank.group, kind: 'tank', xAft: tank.xAft, xFwd: tank.xFwd, ...s });
   }

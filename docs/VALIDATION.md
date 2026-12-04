@@ -29,14 +29,39 @@ Accepted in `tests/engine/validation.test.mjs`; shear-force peaks must stay with
 
 | Condition | Quantities | Reason |
 | --- | --- | --- |
-| PROPELLER AFLOAT REPAIR COND. | draftAft 6.6 %, trim -4.5 %, bmMax 2.2 % | Trim of 5.6 m by the head lies far outside the trimmed hydrostatic tables (−4 … +1 m); drafts and buoyancy are extrapolated. |
-| IMO BALLAST COND. | sfMax 3.1 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| NORMAL BALLAST ARR.COND. | sfMax 2.3 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| HOMO. FULL LOADED ARR.COND.(AT DESIGN) | sfMax 3.3 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| HOMO. FULL LOADED ARR.COND.(AT SCANTLING) | sfMax 2.9 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| UR S11 1-8 NORMAL BALLAST ARR.COND.(NO.6 WBT-100%,APT-100%) | sfMax 2.3 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| UR S11 3-7 HOMO.DESIGN ARR.COND.(NO.6 WBT-40%,APT-100%) | sfMax 3.3 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
-| UR S11 4-7 HOMO.SCANTL. ARR.COND.(NO.6 WBT-42.5%,APT-100%) | sfMax 2.9 % | Peak shear force sits on a bulkhead step; the booklet program resolves the weight step more finely, so its peak is 2–4 % higher. |
+| PROPELLER AFLOAT REPAIR COND. | draftAft 6.6 % (ceiling 7.5 %), trim -4.5 % (ceiling 5.5 %), bmMax 2.2 % (ceiling 3 %) | Trim of 5.6 m by the head lies far outside the trimmed hydrostatic tables (−4 … +1 m); drafts and buoyancy are extrapolated. |
+| IMO BALLAST COND. | sfMax 3.1 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| NORMAL BALLAST ARR.COND. | sfMax 2.3 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| HOMO. FULL LOADED ARR.COND.(AT DESIGN) | sfMax 3.3 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| HOMO. FULL LOADED ARR.COND.(AT SCANTLING) | sfMax 2.9 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| UR S11 1-8 NORMAL BALLAST ARR.COND.(NO.6 WBT-100%,APT-100%) | sfMax 2.3 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| UR S11 3-7 HOMO.DESIGN ARR.COND.(NO.6 WBT-40%,APT-100%) | sfMax 3.3 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+| UR S11 4-7 HOMO.SCANTL. ARR.COND.(NO.6 WBT-42.5%,APT-100%) | sfMax 2.9 % | Peak shear force sits on a bulkhead step, where the result is most sensitive to how the weight step is distributed along the length; the booklet peak is 2–4 % higher (likely a finer weight distribution in the booklet program — not confirmed). |
+
+## Righting levers and IMO verdicts
+
+The simulator takes GZ from the booklet's cross-curve (KN) table at the solved draft and trim, with GZ = KN − KGo·sin θ. The KN values printed in the condition pages do not follow that table: they agree at light and ballast drafts and drift apart as the draft grows (about −0.5 m at 30° near the summer draft, where the table gives the lower value, and up to +0.2 m at shallow drafts). The booklet does not explain the difference, so the published table is used as is and the difference is reported here rather than fitted.
+
+**323 / 324 IMO criterion verdicts agree with the booklet.** Largest differences: area 0–30° 0.133 m·rad, area 0–40° 0.253 m·rad, area 30–40° 0.121 m·rad, angle of maximum GZ 7.1°.
+
+| Condition | Criterion | Simulator | Booklet | Reason |
+| --- | --- | ---: | ---: | --- |
+| LIQUID TRANSFER OPERATION COND. (MARPOL 27) | maxGzAngle | 23.109 | 26.900 | Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim. |
+
+## Extrapolation and balance flags
+
+Results outside the booklet tables, or with a buoyancy centroid more than 0.1 m from LCG, are shown in the app as indicative only. 10 of 81 reference conditions carry a flag:
+
+- LIGHT SHIP COND.: hydrostatics, cross-curves, gm-table
+- DRY DOCKING COND.: gm-table
+- EMERGENCY BALLAST DEP.COND.: hydrostatics, cross-curves, gm-table
+- PROPELLER AFLOAT REPAIR COND.: hydrostatics, cross-curves, gm-table, strength-balance (LCB − LCG -0.80 m)
+- UR S11 1-3 NORMAL BALLAST DEP.COND.(NO.6 WBT-100%,APT-0%): hydrostatics, cross-curves, gm-table
+- UR S11 1-6 NORMAL BALLAST HALF COND.(NO.6 WBT-0%,APT-0%): hydrostatics, cross-curves, gm-table
+- UR S11 2-2 HEAVY BALLAST DEP.COND.(NO.2 WBT-0%,APT-0%): hydrostatics, cross-curves, gm-table
+- UR S11 2-4 HEAVY BALLAST HALF COND.(NO.2 WBT-0%,APT-0%): hydrostatics, cross-curves, gm-table
+- UR S11 2-6 HEAVY BALLAST HALF COND.(NO.2 WBT-0%,APT-100%): hydrostatics, cross-curves, gm-table
+- UR S11 2-8 HEAVY BALLAST HALF COND.(NO.2 WBT-60%,APT-100%): hydrostatics, cross-curves, gm-table
 
 ## All conditions
 

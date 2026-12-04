@@ -16,7 +16,7 @@ export function renderSummary(root, result) {
   const trim = fl.trim;
   const trimText = Math.abs(trim) < 0.005 ? 'even keel' : `${f(Math.abs(trim))} m by ${trim < 0 ? 'stern' : 'head'}`;
   const list = result.list;
-  const listText = Math.abs(list) < 0.05 ? 'upright' : `${f(Math.abs(list), 1)}° ${list > 0 ? 'stbd' : 'port'}`;
+  const listText = list == null ? 'capsizes' : Math.abs(list) < 0.05 ? 'upright' : `${f(Math.abs(list), 1)}° ${list > 0 ? 'stbd' : 'port'}`;
   const hw = result.heavyWeather;
   root.innerHTML = `
     <div class="stat-grid">
@@ -27,13 +27,29 @@ export function renderSummary(root, result) {
       ${stat('Draft aft', f(fl.draftAft), ' m')}
       ${stat('Trim', trimText, '', result.float.trimOutsideTables ? 'is-warn' : '')}
       ${stat('GoM', f(st.gom), ' m', st.gom < st.minGM || st.gom < 0.15 ? 'is-err' : '')}
-      ${stat('List', listText, '', Math.abs(list) >= 5 ? 'is-err' : Math.abs(list) >= 0.5 ? 'is-warn' : '')}
+      ${stat(st.gom <= 0 && list != null ? 'Loll' : 'List', listText, '', list == null || Math.abs(list) >= 5 ? 'is-err' : Math.abs(list) >= 0.5 ? 'is-warn' : '')}
       ${stat('KG / KGo', `${f(st.kg)} / ${f(st.kgo)}`, ' m')}
       ${stat('Min GoM (booklet)', f(st.minGM), ' m')}
       ${stat('Propeller immersion', f(result.propellerImmersion, 0), ' %', result.propellerImmersion < 100 ? 'is-warn' : '')}
-      ${stat('Fwd draft vs 5.356 m', hw.ok ? 'OK' : 'Below', '', hw.ok ? 'is-ok' : 'is-warn')}
+      ${stat('Still-water fwd draft vs 5.356 m', hw.ok ? 'OK' : 'Below', '', hw.ok ? 'is-ok' : 'is-warn')}
     </div>
-    ${result.wave ? `<p class="note">Drafts on the wave: ${result.wave.mode === 'hog' ? 'crest' : 'trough'} amidships, λ ${f(result.wave.length, 0)} m, H ${f(result.wave.height, 1)} m. Displacement kept to ${f(result.wave.conservation.displacement * 100, 3)} %, LCG to ${f(result.wave.conservation.lcg, 3)} m.</p>` : ''}`;
+    ${result.wave ? `<p class="note">Drafts on the wave are to the mean wave plane (local wave elevation not included): ${result.wave.mode === 'hog' ? 'crest' : 'trough'} amidships, λ ${f(result.wave.length, 0)} m, H ${f(result.wave.height, 1)} m. Displacement kept to ${f(result.wave.conservation.displacement, 1)} t, LCB to LCG within ${f(Math.abs(result.wave.conservation.lcg), 3)} m. Slamming and propeller checks use still-water drafts.</p>` : ''}
+    ${warningNote(result)}`;
+}
+
+const WARNING_TEXT = {
+  hydrostatics: 'draft or trim outside the hydrostatic tables',
+  'cross-curves': 'draft or trim outside the cross-curve tables',
+  'gm-table': 'outside the booklet minimum-GoM table (nearest values used)',
+  capsize: 'no positive righting lever up to 70°',
+  'strength-balance': 'buoyancy centroid misses LCG by more than 0.1 m',
+};
+
+/** Results that rest on extrapolated tables or an unbalanced curve are flagged, never shown as plain passes. */
+export function warningNote(result) {
+  const w = result.warnings ?? [];
+  if (!w.length) return '';
+  return `<p class="note is-warn" data-warnings="${w.join(' ')}">Indicative only — ${w.map((k) => WARNING_TEXT[k] ?? k).join('; ')}.</p>`;
 }
 
 function waveDrafts(result) {
@@ -57,7 +73,7 @@ export function renderCriteria(root, result) {
         <th scope="row">${esc(c.label)}</th>
         <td>${f(c.value, d)} <small>${c.unit}</small></td>
         <td>≥ ${f(c.min, c.unit === '°' ? 0 : 3)}</td>
-        <td><span class="pill ${c.pass ? 'pill-ok' : 'pill-err'}">${c.pass ? 'Pass' : 'Fail'}</span></td>
+        <td><span class="pill ${c.pass ? 'pill-ok' : 'pill-err'}">${c.pass ? 'Pass' : 'Fail'}${st.qualified ? '' : '*'}</span></td>
       </tr>`;
     })
     .join('');
@@ -66,8 +82,10 @@ export function renderCriteria(root, result) {
     <thead><tr><th scope="col">Criterion</th><th scope="col">Value</th><th scope="col">Required</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead>
     <tbody>${rows}
       <tr class="${gmOk ? 'pass' : 'fail'}"><th scope="row">GoM vs booklet minimum</th><td>${f(st.gom, 3)} <small>m</small></td><td>≥ ${f(st.minGM, 3)}</td>
-      <td><span class="pill ${gmOk ? 'pill-ok' : 'pill-err'}">${gmOk ? 'Pass' : 'Fail'}</span></td></tr>
+      <td><span class="pill ${gmOk ? 'pill-ok' : 'pill-err'}">${gmOk ? 'Pass' : 'Fail'}${st.qualified ? '' : '*'}</span></td></tr>
     </tbody></table>
+    ${st.qualified ? '' : '<p class="note is-warn">* Extrapolated beyond the booklet tables: verdict indicative only.</p>'}
+    ${st.list ? `<p class="note">Areas are measured from the ${st.gom > 0 ? 'list' : 'loll'} angle (${f(Math.abs(st.list), 1)}°) on the curve for heel to the low side.</p>` : ''}
     <p class="note">Flooding angle ${st.floodAngle >= 90 ? 'not reached below 90°' : `${f(st.floodAngle, 1)}°`} (pump-room fan opening). FSM correction GGo ${f(st.ggo, 3)} m.</p>`;
 }
 
@@ -114,8 +132,9 @@ export function renderBookletCompare(root, result, record, unchanged) {
   }
   const b = bookletResult(record);
   const fl = result.float;
-  const pts = result.strength.points;
-  const ext = (k, sign) => pts.reduce((m, p) => (sign > 0 ? Math.max(m, p[k]) : Math.min(m, p[k])), 0);
+  // Same comparison as tools/validate.mjs: extremes over the whole length, not only the check frames.
+  const st = result.strength;
+  const ext = (k, sign) => (sign > 0 ? st[`${k}Ext`].max : st[`${k}Ext`].min);
   const rows = [
     ['Displacement (t)', b.displacement, fl.displacement, 0],
     ['Draft fwd (m)', b.draftFwd, fl.draftFwd, 3],
@@ -127,7 +146,7 @@ export function renderBookletCompare(root, result, record, unchanged) {
     ['Max BM hog (t·m)', b.bmMax, ext('bm', 1), 0],
     ['Max BM sag (t·m)', b.bmMin, ext('bm', -1), 0],
   ];
-  root.innerHTML = `<details class="compare"><summary>Booklet vs simulator (at the check frames)</summary>
+  root.innerHTML = `<details class="compare"><summary>Booklet vs simulator (extremes along the length)</summary>
     <table class="crit-table"><thead><tr><th scope="col"></th><th scope="col">Booklet</th><th scope="col">Here</th></tr></thead><tbody>
     ${rows
       .filter((r) => Number.isFinite(r[1]))

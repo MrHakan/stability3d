@@ -7,7 +7,7 @@ import { buildModel, compute } from '../../src/engine/index.js';
 import { bilinear, bracket, cumtrapz, lerp, lerpClamped, spline, trapz } from '../../src/engine/interp.js';
 import { nameKey, slug } from '../../src/engine/model.js';
 import { bookletResult, presetFromBooklet } from '../../src/engine/presets.js';
-import { IMO_CRITERIA, gmRequirement, knAt, listAngle } from '../../src/engine/stability.js';
+import { IMO_CRITERIA, gmRequirement, knAt, stability } from '../../src/engine/stability.js';
 import { addSplit, addWeight, checkPoints, endCorrection, grid, shearAndMoment } from '../../src/engine/strength.js';
 import { GRAVITY, kNToT, kNmToTm } from '../../src/engine/units.js';
 import { ruleWave, trochoid, waveCoefficient } from '../../src/engine/wave.js';
@@ -113,12 +113,51 @@ test('hydrostatics: propeller immersion grows with aft draft', () => {
   assert.ok(b > a);
 });
 
-test('stability: KN, GoM table and list angle', () => {
+test('stability: KN and the booklet GoM table, including its −4 m trim page', () => {
   assert.ok(knAt(model, 10, 0, 30) > knAt(model, 10, 0, 10));
   const req = gmRequirement(model, 10, 0);
-  assert.ok(req.minGM >= 0.15 && req.maxKG > 0);
-  near(listAngle(0, 2), 0, 1e-12);
-  assert.ok(listAngle(0.1, 2) > 0, 'starboard TCG lists to starboard');
+  assert.ok(req.minGM >= 0.15 && req.maxKG > 0 && !req.outside);
+  assert.equal(model.gm.trims[0], -4, 'the −4 m trim table is extracted');
+  const t4 = model.gm.tables[0];
+  near(gmRequirement(model, t4.drafts[5], -4).minGM, t4.minGM[5], 1e-9);
+  assert.equal(gmRequirement(model, 10, -6).outside, true, 'trim beyond the table is flagged');
+});
+
+test('stability: list from an off-centre G uses the large-angle curve', () => {
+  const float = equilibrium(model, 90000, 0);
+  const kg = 12;
+  const up = stability(model, float, kg, 0, 0);
+  near(up.list, 0, 1e-12);
+  const small = stability(model, float, kg, 0, 0.05);
+  near(small.list, Math.atan(0.05 / up.gom) / (Math.PI / 180), 0.05);
+  const port = stability(model, float, kg, 0, -0.05);
+  near(port.list, -small.list, 1e-9);
+  // The GZ curve of a listed ship starts negative (−TCG at 0°) and its areas count from the list angle.
+  const big = stability(model, float, kg, 0, 1.0);
+  near(big.curve[0].gz, -1.0, 1e-9);
+  assert.ok(big.list > 3 && big.criteria.find((c) => c.id === 'area30').value < up.criteria.find((c) => c.id === 'area30').value);
+});
+
+test('stability: negative GoM gives an angle of loll, not 90°', () => {
+  const float = equilibrium(model, 90000, 0);
+  const kg = float.kmt + 0.3; // GoM −0.3 m
+  const s = stability(model, float, kg, 0, 0);
+  assert.ok(s.gom < 0);
+  assert.ok(s.list > 3 && s.list < 40, `loll ${s.list}`);
+  assert.equal(s.capsize, false);
+  const sunk = stability(model, float, 40, 0, 0);
+  assert.equal(sunk.capsize, true);
+  assert.equal(sunk.list, null);
+  assert.equal(sunk.allPass, false);
+});
+
+test('stability: peak and the ≥ 30° lever are searched only up to the downflooding angle', () => {
+  const float = equilibrium(model, 170000, 0);
+  const s = stability(model, float, 13, 1.5, 0);
+  assert.ok(s.maxGzAngle <= s.floodAngle + 1e-9);
+  const gz30 = s.criteria.find((c) => c.id === 'gz30').value;
+  const best = Math.max(...s.curve.filter((p) => p.angle >= 30 && p.angle <= s.floodAngle).map((p) => p.gz));
+  assert.ok(gz30 >= best - 1e-9 && gz30 <= Math.max(best, s.curve.find((p) => p.angle >= s.floodAngle)?.gz ?? best) + 0.05);
 });
 
 test('stability: IMO criteria list has the six IS Code checks', () => {
@@ -216,4 +255,36 @@ test('compute: booklet reference values are exposed for comparison', () => {
   near(r.float.displacement, ref.displacement, ref.displacement * 0.001);
   near(r.stability.gom, ref.gom, 0.05);
   assert.ok(r.stability.criteria.every((c) => c.pass));
+});
+
+test('condition: Max FSM replaces printed booklet moments and leaves pressed-full tanks at zero', () => {
+  const rec = conditions.find((c) => c.id === 'typical-13');
+  const cond = presetFromBooklet(model, rec);
+  const printed = loadCondition(model, cond).fsm;
+  const max = loadCondition(model, { ...cond, fsmMode: 'max' }).fsm;
+  // Same tanks without the printed moments, in max mode: the printed values must not leak through.
+  const stripped = Object.fromEntries(Object.entries(cond.tanks).map(([id, e]) => [id, { volume: e.volume, sg: e.sg }]));
+  near(max, loadCondition(model, { ...cond, tanks: stripped, fsmMode: 'max' }).fsm, 1e-6);
+  assert.ok(Math.abs(max - printed) > 1, `max ${max} vs printed ${printed}`);
+  const cot = model.tanks.find((t) => t.group === 'cargo');
+  const full = { tanks: { [cot.id]: { volume: cot.capacity, sg: 0.85 } } };
+  near(loadCondition(model, full).items.find((i) => i.id === cot.id).fsm, 0, 1e-9);
+  near(loadCondition(model, { ...full, fsmMode: 'max' }).items.find((i) => i.id === cot.id).fsm, 0, 1e-9);
+});
+
+test('strength: a wave case has no harbour percentages', () => {
+  const rec = conditions.find((c) => c.id === 'typical-13');
+  const res = compute(model, presetFromBooklet(model, rec), { wave: 'sag' });
+  assert.ok(res.wave.points.every((p) => p.bmPctPort == null && p.sfPctPort == null && p.allow.bmPort == null));
+  assert.ok(res.strength.points.every((p) => p.bmPctPort != null));
+  assert.ok(Math.abs(res.wave.balance.lcbError) < 0.1);
+});
+
+test('engine: conditions outside the tables carry warnings', () => {
+  const rec = conditions.find((c) => c.id === 'typical-37');
+  const res = compute(model, presetFromBooklet(model, rec));
+  assert.ok(res.warnings.includes('hydrostatics') && res.warnings.includes('strength-balance'));
+  assert.equal(res.stability.qualified, false);
+  const ok = compute(model, presetFromBooklet(model, conditions.find((c) => c.id === 'typical-13')));
+  assert.deepEqual(ok.warnings, []);
 });
