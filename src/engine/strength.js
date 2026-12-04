@@ -213,7 +213,7 @@ const pct = (value, pos, neg) => {
  * SF and BM at the booklet check frames with their permissible values.
  * With `rule` (a ruleWave() result) the permissible values become still-water permissible + rule wave
  * load at the same position — the design envelope a wave case is judged against. UR S11 shear signs are
- * mapped onto the booklet's (positive Qw added to the positive limit, negative to the negative one).
+ * mapped onto the booklet's (positive wave shear Fw added to the positive limit, negative to the negative one).
  */
 export function checkPoints(model, xs, sf, bm, rule = null) {
   const sfBy = new Map(model.limits.sf.map((r) => [r.frame, r]));

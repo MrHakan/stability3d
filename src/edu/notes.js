@@ -38,7 +38,9 @@ export const TOPICS = [
 <li>maximum GZ at an angle of at least 25°;</li>
 <li>initial GoM ≥ 0.15 m.</li>
 </ul>
-<p>The booklet also gives a minimum GoM (maximum KG) for each draft and trim; the result panel checks it as well. The flooding angle is that of the pump-room fan opening, taken from the booklet table.</p>`,
+<p>The booklet also gives a minimum GoM (maximum KG) for each draft and trim; the result panel checks it as well. The flooding angle is that of the pump-room fan opening, taken from the booklet table.</p>
+<p><strong>Oil tankers: MARPOL Annex I, Reg. 27.</strong> The same criteria must be met at any operating draught under the worst cargo and ballast loading, including intermediate stages of liquid transfer, with the ballast tanks assumed slack. At sea the maximum GZ should preferably lie beyond 30° and never below 25°; in port GoM must be at least 0.15 m. The ship is designed to comply, which is why the booklet conditions all pass.</p>
+<p>When G is off the centre line the curve starts at −TCG and the ship lists to the angle where GZ returns to zero; the areas are then measured from that angle. With a negative GoM the same point is the angle of loll.</p>`,
   },
   {
     id: 'free-surface',
@@ -47,6 +49,7 @@ export const TOPICS = [
 <p>Liquid in a slack tank moves to the low side when the ship heels. Its centre of gravity shifts, which acts as if the ship's centre of gravity had risen by</p>
 <div class="formula">GGo = Σ (i<sub>T</sub> · ρ) / Δ</div>
 <p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full or empty tank has no free surface. Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
+<p>The IMO Intact Stability Code (Part B 3.1) treats a tank filled to 98 % or more as nominally full and takes tanks whose level changes during the voyage at the largest free-surface moment they can reach. Booklets often tabulate an actual and a maximum moment for each tank, as this one does.</p>
 <p>Try the <em>All tanks half full</em> scenario: the same weight with every tank slack gives a much smaller GoM.</p>`,
   },
   {
@@ -67,7 +70,8 @@ export const TOPICS = [
 <p><strong>Rule method.</strong> IACS UR S11 gives design wave bending moments (in kN·m, converted to t·m with g = 9.81):</p>
 <div class="formula">M<sub>w,hog</sub> = 190 · M · C · L² · B · C<sub>b</sub> · 10⁻³ &nbsp;&nbsp; M<sub>w,sag</sub> = −110 · M · C · L² · B · (C<sub>b</sub> + 0.7) · 10⁻³</div>
 <div class="formula">C = 10.75 − ((300 − L)/100)<sup>1.5</sup> &nbsp; for 90 ≤ L ≤ 300 m</div>
-<p>M is 1.0 between 0.4 L and 0.65 L from the aft end and falls linearly to zero at the ends. Still-water plus wave moment is what the hull girder must resist. The chart shows the rule envelope as a dashed line.</p>`,
+<p>M is 1.0 between 0.4 L and 0.65 L from the aft end and falls linearly to zero at the ends. The wave shear force F<sub>w</sub> follows the same idea with its own distribution factors F1 and F2. Still-water plus wave load is what the hull girder must resist. The chart shows the rule envelope as a dashed line.</p>
+<p><em>Scope note.</em> UR S11 does not formally apply to oil tankers built to the IACS Common Structural Rules (CSR), which use their own wave-load formulas of the same shape. It is used here to teach the method; permissible still-water values always come from the loading manual. The rules behind the simulator are summarised, with sources, in <code>docs/RULES.md</code> in the source repository.</p>`,
   },
   {
     id: 'deflection',

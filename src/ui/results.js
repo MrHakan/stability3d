@@ -111,7 +111,7 @@ export function renderStrength(root, result, limits = 'sea') {
       <div class="bar"><i style="width:${Math.min(100, sf[`sfPct${key}`]).toFixed(1)}%"></i></div>
       <div class="bar-foot">${f(Math.abs(sf.sf), 0)} t at Fr ${sf.frame}</div>
     </div>
-    <p class="note">${limits === 'port' ? 'Harbour' : 'Seagoing'} permissible values${result.wave ? ' plus the IACS UR S11 wave load (design envelope)' : ''}. Closing error before correction: SF ${f(closure.sf, 1)} t, BM ${f(closure.bm, 0)} t·m.</p>`;
+    <p class="note">${limits === 'port' ? 'Harbour' : 'Seagoing'} permissible values${result.wave ? ' plus the IACS UR S11 wave load (teaching envelope; CSR tankers use their own rule formulas)' : ''}. Closing error before correction: SF ${f(closure.sf, 1)} t, BM ${f(closure.bm, 0)} t·m.</p>`;
 }
 
 export function renderSentences(root, result, limits, onTopic) {
