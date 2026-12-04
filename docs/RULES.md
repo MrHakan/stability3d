@@ -40,11 +40,11 @@ F2: 0 at 0 → 0.92   over 0.2–0.3 → 0.7 over 0.4–0.6 → K   over 0.7–0
 
 The formulas and the M, F1 and F2 breakpoints come from the S11 text and Figs. 2–4 [1]; values between breakpoints are linear. S11 names the wave shear force Fw (CSR: Qwv).
 
-**Definitions.** L is the rule length of UR S2: on the summer load waterline at the scantling draught, from the fore side of the stem to the after side of the rudder post (or the rudder stock centre), not less than 96 % and not more than 97 % of the extreme waterline length [3]. B is the greatest moulded breadth amidships at the scantling draught [1][3]. Cb is the moulded block coefficient at the scantling draught, not less than 0.6 [1][3]. The simulator takes L = LBP = 264 m, an approximation for teaching.
+**Definitions.** L is the rule length of UR S2: on the summer load waterline at the scantling draught, from the fore side of the stem to the after side of the rudder post (or the rudder stock centre), not less than 96 % of the extreme waterline length and need not be greater than 97 % of it [3]. B is the greatest moulded breadth amidships at the scantling draught [1][3]. Cb is the moulded block coefficient at the scantling draught, not less than 0.6 [1][3]. The simulator takes L = LBP = 264 m, an approximation for teaching.
 
 **Reference tanker** (L ≈ 264 m, B = 48 m, Cb ≈ 0.83): C ≈ 10.534; Mw(+) ≈ +5.56 × 10⁶ kN·m; Mw(−) ≈ −5.93 × 10⁶ kN·m; K ≈ 0.937; 30·C·L·B·(Cb + 0.7)·10⁻² ≈ 61,270 kN. Converted to t·m and t with g = 9.81 in one place in the code (`src/engine/units.js`).
 
-**CSR (bulk carriers and oil tankers).** Pt 1 Ch 4 Sec 4 §3 keeps the same shape: Mwv-h = 0.19 · fnl-vh · fm · fp · Cw · L² · B · CB [kN·m] with fm equal to M above, and Qwv = 0.52 · fq · fp · Cw · L · B · CB [kN] with fq plateaus 0.92 / 0.7 / 1.0 [4]. For strength assessment fnl-vh = 1.0 and fp = fps [4]. fnl-vs = 0.58·(CB + 0.7)/CB ≥ 1.0, which reproduces S11's 110·(Cb + 0.7) *[unverified]*. CSR uses its own L and CB, and UR S1 applies in addition [3][9].
+**CSR (bulk carriers and oil tankers).** Pt 1 Ch 4 Sec 4 §3 keeps the same shape: Mwv-h = 0.19 · fnl-vh · fm · fp · Cw · L² · B · CB [kN·m] with fm equal to M above, and Qwv = 0.52 · fq · fp · Cw · L · B · CB [kN] where fq has plateaus of 0.92 (aft), 0.7 (midship) and 1.0 (forward) and the end plateaus carry the nonlinear factors — for example 1.0·fnl-vs forward for positive and 0.92·fnl-vs aft for negative shear (§3.2.1) [4]. For strength assessment fnl-vh = 1.0 and fp = fps [4]. fnl-vs = 0.58·(CB + 0.7)/CB ≥ 1.0, which reproduces S11's 110·(Cb + 0.7) *[unverified]*. CSR uses its own L and CB, and UR S1 applies in addition [3][9].
 
 ## 2. Intact stability
 
@@ -63,7 +63,7 @@ The formulas and the M, F1 and F2 breakpoints come from the S11 text and Figs. 2
 - in port: GoM ≥ 0.15 m; at sea: the 2.2 area and GZ criteria, maximum GZ "preferably exceeding 30° but not less than 25°", GoM ≥ 0.15 m;
 - compliance is by design; operational procedures are accepted only for combination carriers.
 
-Later amendments to Reg. 27 were not checked *[unverified]*. Reg. 28(6) requires an approved intact and damage stability instrument on every oil tanker [7].
+Later amendments to Reg. 27 were not checked *[unverified]*. Reg. 28(6) requires an approved intact and damage stability instrument on oil tankers; the Administration may waive it in the cases listed in Reg. 3.6, for example when stability is verified remotely by an approved method [7].
 
 ## 3. Static balance on a trochoidal wave
 
@@ -84,9 +84,9 @@ FSM [t·m] = i_T [m⁴] · ρ [t/m³]; for a rectangular tank i_T = l·b³/12; G
 
 **IS Code Part B 3.1** [5]:
 
-- free-surface effects apply below 98 % filling; a tank at 98 % or more is "nominally full" and needs no correction, except that nominally full cargo tanks are corrected at 98 % using the surface inertia at 5° heel;
+- free-surface effects apply below 98 % filling; a tank at 98 % or more is "nominally full" and needs no correction, except that for nominally full cargo tanks the initial GM is corrected with the 98 % surface inertia at 5° heel, while the GZ curve uses the actual liquid shifting moments;
 - fixed-level tanks (cargo, ballast) use the actual filling;
-- variable-level tanks (consumables, and cargo or ballast during transfers) use the maximum value attainable between the filling limits;
+- variable-level tanks (consumables, and cargo or ballast during transfers) use the maximum value attainable between the filling limits, or the filling level of each stage when transfer stages are calculated;
 - for consumables at least one transverse pair or one centreline tank per liquid type is assumed slack, the worst one;
 - small tanks with FSM/Δmin < 0.01 m at 30° may be ignored.
 

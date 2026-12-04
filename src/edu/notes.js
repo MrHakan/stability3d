@@ -39,8 +39,8 @@ export const TOPICS = [
 <li>initial GoM ≥ 0.15 m.</li>
 </ul>
 <p>The booklet also gives a minimum GoM (maximum KG) for each draft and trim; the result panel checks it as well. The flooding angle is that of the pump-room fan opening, taken from the booklet table.</p>
-<p><strong>Oil tankers: MARPOL Annex I, Reg. 27.</strong> The same criteria must be met at any operating draught under the worst cargo and ballast loading, including intermediate stages of liquid transfer, with the ballast tanks assumed slack. At sea the maximum GZ should preferably lie beyond 30° and never below 25°; in port GoM must be at least 0.15 m. The ship is designed to comply, which is why the booklet conditions all pass.</p>
-<p>When G is off the centre line the curve starts at −TCG and the ship lists to the angle where GZ returns to zero; the areas are then measured from that angle. With a negative GoM the same point is the angle of loll.</p>`,
+<p><strong>Oil tankers: MARPOL Annex I, Reg. 27.</strong> The same criteria must be met at any operating draught under the worst cargo and ballast loading, including intermediate stages of liquid transfer, with the ballast tanks assumed slack. At sea the maximum GZ should preferably lie beyond 30° and never below 25°; in port GoM must be at least 0.15 m. Compliance comes from the ship's approved design and booklet; the simulator only checks the condition on screen against the criteria. In a few light conditions, lightship among them, the maximum GZ lies below 25° here and in the booklet alike.</p>
+<p>When G is off the centre line, the curve is drawn toward the side G lies on and starts at −|TCG|; the ship lists to the angle where GZ returns to zero; the areas are then measured from that angle. With a negative GoM the same point is the angle of loll.</p>`,
   },
   {
     id: 'free-surface',
@@ -49,7 +49,7 @@ export const TOPICS = [
 <p>Liquid in a slack tank moves to the low side when the ship heels. Its centre of gravity shifts, which acts as if the ship's centre of gravity had risen by</p>
 <div class="formula">GGo = Σ (i<sub>T</sub> · ρ) / Δ</div>
 <p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full or empty tank has no free surface. Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
-<p>The IMO Intact Stability Code (Part B 3.1) treats a tank filled to 98 % or more as nominally full and takes tanks whose level changes during the voyage at the largest free-surface moment they can reach. Booklets often tabulate an actual and a maximum moment for each tank, as this one does.</p>
+<p>The IMO Intact Stability Code (Part B 3.1) treats a tank filled to 98 % or more as nominally full; for nominally full cargo tanks it corrects the initial GM with the 98 % surface at 5° heel and uses the actual liquid shifting moments for the GZ curve. Tanks whose level changes during the voyage are taken at the largest free-surface moment they can reach, or, during transfers, at the level of each stage. Booklets often tabulate an actual and a maximum moment for each tank, as this one does.</p>
 <p>Try the <em>All tanks half full</em> scenario: the same weight with every tank slack gives a much smaller GoM.</p>`,
   },
   {
