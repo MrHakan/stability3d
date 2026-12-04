@@ -349,12 +349,10 @@ function buildTankPart(sec, model, b, shellMat, edgeMat, liquidMat) {
   const shell = new THREE.Mesh(shellBuf.geo, shellMat);
   shell.visible = false;
   shell.renderOrder = 2;
-  shell.frustumCulled = false;
 
   const edgesBuf = buildLoftedEdges(xs, shellZs, yPort, yStbd);
   const edges = new THREE.LineSegments(edgesBuf.geo, edgeMat);
   edges.renderOrder = 2;
-  edges.frustumCulled = false;
 
   const xInset = Math.min(0.1, (cx1 - cx0) * 0.1);
   const lx0 = cx0 + xInset;
@@ -365,7 +363,6 @@ function buildTankPart(sec, model, b, shellMat, edgeMat, liquidMat) {
   const liqBuf = createLoftedMeshBuffers(nx, nzLiq);
   const liquid = new THREE.Mesh(liqBuf.geo, liquidMat);
   liquid.visible = false;
-  liquid.frustumCulled = false;
 
   return {
     box: b,
@@ -436,12 +433,22 @@ function buildHullStations(model) {
   const aftSteps = 22;
   const cargoSteps = 76;
   const fwdSteps = 16;
-  const xs = [
+  const base = [
     ...seg(aft, CARGO_AFT, aftSteps, false),
     ...seg(CARGO_AFT, CARGO_FWD, cargoSteps, false),
     ...seg(CARGO_FWD, fwd, fwdSteps, true),
   ];
-  return { xs, cargoI0: aftSteps, cargoI1: aftSteps + cargoSteps };
+  // A ring pair at every check frame keeps the heat map sharp where an allowable starts or ends:
+  // colours then blend over EDGE_GAP instead of a whole station spacing.
+  const EDGE_GAP = 0.05;
+  const extra = [];
+  for (const r of [...model.limits.bm, ...model.limits.sf]) {
+    if (r.x - EDGE_GAP > aft && r.x + EDGE_GAP < fwd) extra.push(r.x - EDGE_GAP, r.x + EDGE_GAP);
+  }
+  const xs = [...base, ...extra].sort((a, b) => a - b).filter((x, i, a) => i === 0 || x - a[i - 1] > 1e-3);
+  const cargoI0 = xs.findIndex((x) => x >= CARGO_AFT - 1e-6);
+  const cargoI1 = xs.findIndex((x) => x >= CARGO_FWD - 1e-6);
+  return { xs, cargoI0, cargoI1 };
 }
 
 /** Build low-poly display-only tanker superstructure, funnel, lifeboat, cranes, forecastle and stern appendages. */
@@ -1305,7 +1312,11 @@ export function createScene(canvas, model) {
           bendBuffer(p.liqPos, p.liqBaseY, dzAt);
           p.liqGeo.attributes.position.needsUpdate = true;
           p.liqGeo.computeVertexNormals();
+          p.liqGeo.computeBoundingSphere();
         }
+        // Bounds follow the bent boxes so frustum culling stays correct (runs on result/view changes only).
+        p.shellGeo.computeBoundingSphere();
+        p.edgesGeo.computeBoundingSphere();
       }
     }
   }

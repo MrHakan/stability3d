@@ -14,7 +14,7 @@ import { createQuiz } from '../ui/quiz-view.js';
 import { registerServiceWorker } from './pwa.js';
 import { presetLabel } from './labels.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 
 const $ = (sel) => document.querySelector(sel);
 

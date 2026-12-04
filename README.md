@@ -33,7 +33,7 @@ Signs follow the booklet: longitudinal positions from midship, **negative aft**;
 
 ## Validation
 
-Every booklet loading condition is re-calculated and compared with the printed results — see [docs/VALIDATION.md](docs/VALIDATION.md). 73 of 81 conditions agree within 2 % on every checked quantity (drafts, trim, GoM, maximum SF and BM); the eight exceptions are listed there with their reasons and are pinned by the test suite.
+Every booklet loading condition is re-calculated and compared with the printed results — see [docs/VALIDATION.md](docs/VALIDATION.md). The rules and methods behind the calculations (IMO 2008 IS Code, MARPOL Annex I Reg. 27, IACS UR S11, free-surface conventions) are summarised with sources in [docs/RULES.md](docs/RULES.md). 73 of 81 conditions agree within 2 % on every checked quantity (drafts, trim, GoM, maximum SF and BM); the eight exceptions are listed there with their reasons and are pinned by the test suite.
 
 ## Development
 
