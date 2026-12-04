@@ -14,7 +14,7 @@ import { createQuiz } from '../ui/quiz-view.js';
 import { registerServiceWorker } from './pwa.js';
 import { presetLabel } from './labels.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -117,11 +117,13 @@ async function main() {
       $('#scene-wrap').dataset.error = `3D view unavailable: ${err.message}`;
     });
 
+  // Harbour limits are still-water values; a wave case is always judged against the seagoing envelope.
+  const limits = () => (state.wave === 'still' ? state.limits : 'sea');
   const viewOpts = () => ({
     exaggeration: state.exaggeration,
     heat: state.heat,
     xray: state.xray,
-    limits: state.limits,
+    limits: limits(),
     wave: state.wave,
     selectedTank: state.selectedTank,
   });
@@ -135,10 +137,10 @@ async function main() {
     chart.hidden = showTable;
     pointsTable.hidden = !showTable;
     $('#chart-help').dataset.help = state.chart === 'gz' ? 'stability' : state.chart === 'loads' ? 'strength' : state.wave === 'still' ? 'strength' : 'waves';
-    if (showTable) return renderPointsTable(pointsTable, result, state.limits);
+    if (showTable) return renderPointsTable(pointsTable, result, limits());
     if (state.chart === 'gz') drawGz(chart, result);
     else if (state.chart === 'loads') drawLoads(chart, model, result);
-    else drawStrength(chart, model, result, state.limits);
+    else drawStrength(chart, model, result, limits());
     chart.setAttribute('aria-label', chartLabel());
   }
   function chartLabel() {
@@ -168,8 +170,13 @@ async function main() {
   function renderAll() {
     renderSummary($('#summary'), result);
     renderCriteria($('#criteria'), result);
-    renderStrength($('#strength-summary'), result, state.limits);
-    renderSentences($('#sentences'), result, state.limits, openHelp);
+    renderStrength($('#strength-summary'), result, limits());
+    renderSentences($('#sentences'), result, limits(), openHelp);
+    const port = document.querySelector('[data-limits="port"]');
+    if (port) {
+      port.disabled = state.wave !== 'still';
+      port.title = port.disabled ? 'Harbour limits apply in still water only' : '';
+    }
     const rec = conditions.find((c) => c.id === state.presetId);
     renderBookletCompare($('#booklet-compare'), result, rec, pristine && state.wave === 'still' && state.fsmMode === 'actual');
     panel.update(state, result.loaded);
@@ -184,8 +191,8 @@ async function main() {
     else if (['wave', 'waveLength', 'waveHeight', 'crestX', 'fsmMode'].includes(what)) recompute();
     else if (['exaggeration', 'heat', 'xray'].includes(what)) scene?.setView(viewOpts());
     else if (what === 'limits') {
-      renderStrength($('#strength-summary'), result, state.limits);
-      renderSentences($('#sentences'), result, state.limits, openHelp);
+      renderStrength($('#strength-summary'), result, limits());
+      renderSentences($('#sentences'), result, limits(), openHelp);
       drawChart();
       scene?.setView(viewOpts());
     } else if (what === 'chart') drawChart();

@@ -79,6 +79,8 @@ export function equilibrium(model, W, LCG) {
     mtc,
     tpc,
     trimOutsideTables: t < h.trims[0] || t > h.trims[h.trims.length - 1],
+    // Draft beyond the tabulated range, or a perpendicular draft below the keel: extrapolated.
+    draftOutsideTables: d < h.draft[0] || d > h.draft[h.draft.length - 1] || draftFwd < 0 || draftAft < 0,
   };
 }
 

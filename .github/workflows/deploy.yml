@@ -71,10 +71,11 @@ jobs:
       - uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Assemble the site
-        run: |
-          mkdir _site
-          cp -R index.html styles.css sw.js manifest.json .nojekyll assets data src vendor _site/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Assemble the site (service-worker precache list only)
+        run: node tools/site.mjs _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

@@ -67,7 +67,7 @@ export function waveBalance(model, loaded, float, still, opts = {}) {
     s = evalAt(dd, dt);
   }
   const b = Float64Array.from(xs, (_, i) => still.buoyancy[i] + s.b[i] - b0[i]);
-  const res = shearAndMoment(xs, still.weight, b, W);
+  const res = shearAndMoment(xs, still.weight, b, W, null, loaded.lcg);
   const B = trapz(xs, b);
   return {
     mode: opts.mode,
@@ -78,10 +78,12 @@ export function waveBalance(model, loaded, float, still, opts = {}) {
     draftMoulded: float.draftMoulded + dd,
     trim: float.trim + dt,
     iterations,
+    // Residuals of the balanced wave buoyancy before scaling: tonnes, and metres of LCB − LCG.
     conservation: {
       displacement: B - W,
       lcg: momentOf(b) / B - loaded.lcg,
     },
+    balance: res.balance,
     x: xs,
     buoyancy: res.buoyancy,
     load: res.load,

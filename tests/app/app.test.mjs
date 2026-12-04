@@ -5,6 +5,8 @@ import { buildModel, compute } from '../../src/engine/index.js';
 import { presetFromBooklet } from '../../src/engine/presets.js';
 import { presetLabel } from '../../src/app/labels.js';
 import { createStore, defaultSgFor } from '../../src/app/store.js';
+import { siteFiles } from '../../tools/site.mjs';
+import { existsSync } from 'node:fs';
 import { SCENARIOS, buildScenario } from '../../src/edu/scenarios.js';
 import { describe } from '../../src/edu/sentences.js';
 import { makeQuestion, rng } from '../../src/edu/quiz.js';
@@ -36,6 +38,10 @@ test('scenarios: each loading mistake shows the effect it teaches', () => {
   const fwd = run('scn-light-fwd');
   assert.equal(fwd.heavyWeather.ok, false, 'ballast aft only leaves the forward draft too small');
   assert.ok(fwd.float.trim < 0, 'trimmed by the stern');
+});
+
+test('scenarios: every lesson stays inside the booklet tables (no extrapolated verdicts)', () => {
+  for (const s of SCENARIOS) assert.deepEqual(run(s.id).warnings, [], s.id);
 });
 
 test('sentences: describe sagging and hogging correctly', () => {
@@ -144,11 +150,24 @@ test('store: editing tanks emits and keeps densities', () => {
   assert.ok(Math.abs(store.fillOf(id) - 50) < 1e-9);
   store.setTankSg(id, 0.9);
   assert.equal(store.state.tanks[id].sg, 0.9);
+  // A chosen density survives emptying and refilling the tank.
+  store.setTankFill(id, 0);
+  store.setTankFill(id, 60);
+  assert.equal(store.state.tanks[id].sg, 0.9);
   store.setGroupFill('cargo', 98);
   assert.ok(Math.abs(store.fillOf('no-1-c-o-t-s') - 98) < 1e-9);
   store.emptyAll();
   assert.equal(store.fillOf(id), 0);
-  assert.equal(events, 5);
+  assert.equal(events, 7);
   const r = compute(model, store.condition(), store.options());
   assert.ok(r.float.displacement > model.lightship.weight * 0.99);
+});
+
+test('site: the published file list is the precache list, all present, nothing else', () => {
+  const files = siteFiles();
+  assert.ok(files.includes('index.html') && files.includes('sw.js') && files.includes('src/app/main.js'));
+  for (const f of files) {
+    assert.ok(existsSync(new URL(`../../${f}`, import.meta.url)), `${f} missing`);
+    assert.ok(!/^(raw|tests|tools|docs|\.github|node_modules)\//.test(f), `${f} must not be published`);
+  }
 });

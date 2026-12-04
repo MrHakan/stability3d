@@ -17,6 +17,8 @@ export const TRIM_FLOOR = 0.05; // m; 2 % of a trim near zero is not meaningful
 export const KNOWN = {
   'typical-37': {
     metrics: ['draftAft', 'trim', 'bmMax'],
+    // Regression ceilings (% of the booklet value) for the accepted deviations.
+    ceiling: { draftAft: 7.5, trim: 5.5, bmMax: 3 },
     reason: 'Trim of 5.6 m by the head lies far outside the trimmed hydrostatic tables (−4 … +1 m); drafts and buoyancy are extrapolated.',
   },
   ...Object.fromEntries(
@@ -30,6 +32,19 @@ export const KNOWN = {
   ),
 };
 export const SF_PEAK_LIMIT = 4; // % allowed for the known shear-force peaks
+
+/**
+ * IMO verdicts that differ from the booklet. The booklet's condition printouts use KN values that do not
+ * follow its own cross-curve table (the simulator uses the table as printed), so levers differ by up to
+ * a few tenths of a metre; only this verdict flips.
+ */
+export const KNOWN_VERDICTS = {
+  'typical-39': {
+    criteria: ['maxGzAngle'],
+    reason: 'Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim.',
+  },
+};
+const CRITERIA_KEYS = { area30: 'area30', area40: 'area40', area3040: 'area3040', maxGzAngle: 'maxGzAngle' };
 
 const absMax = (a, b) => (Math.abs(a) >= Math.abs(b) ? a : b);
 
@@ -59,7 +74,23 @@ export function validate() {
       sfMax: metric(sfOur, sfRef),
       bmMax: metric(bmOur, bmRef),
     };
-    return { id: rec.id, title: rec.title, metrics: m, pass: Object.values(m).every((v) => v.pass), closure: st.closure };
+    // IMO verdicts against the booklet's printed criteria values (same limits).
+    const verdicts = res.stability.criteria
+      .filter((c) => CRITERIA_KEYS[c.id] && Number.isFinite(rec.result.criteria?.[CRITERIA_KEYS[c.id]]))
+      .map((c) => {
+        const theirs = rec.result.criteria[CRITERIA_KEYS[c.id]];
+        return { id: c.id, ours: c.value, theirs, agree: c.pass === theirs >= c.min };
+      });
+    return {
+      id: rec.id,
+      title: rec.title,
+      metrics: m,
+      pass: Object.values(m).every((v) => v.pass),
+      closure: st.closure,
+      balance: st.balance,
+      verdicts,
+      warnings: res.warnings,
+    };
   });
 }
 
@@ -87,9 +118,33 @@ function report(rows) {
   lines.push('| Condition | Quantities | Reason |', '| --- | --- | --- |');
   for (const [id, k] of Object.entries(KNOWN)) {
     const r = rows.find((x) => x.id === id);
-    const devs = k.metrics.map((m) => `${m} ${r.metrics[m].pct.toFixed(1)} %`).join(', ');
+    const devs = k.metrics.map((m) => `${m} ${r.metrics[m].pct.toFixed(1)} %${k.ceiling?.[m] ? ` (ceiling ${k.ceiling[m]} %)` : ''}`).join(', ');
     lines.push(`| ${r.title} | ${devs} | ${k.reason} |`);
   }
+  const verdicts = rows.flatMap((r) => r.verdicts.map((v) => ({ ...v, row: r })));
+  const agree = verdicts.filter((v) => v.agree).length;
+  const dev = (id) => verdicts.filter((v) => v.id === id).reduce((a, v) => Math.max(a, Math.abs(v.ours - v.theirs)), 0);
+  lines.push('', '## Righting levers and IMO verdicts', '');
+  lines.push(
+    `The simulator takes GZ from the booklet's cross-curve (KN) table at the solved draft and trim, with GZ = KN − KGo·sin θ. The KN values printed in the condition pages do not follow that table: they agree at light and ballast drafts and drift apart as the draft grows (about −0.5 m at 30° near the summer draft, where the table gives the lower value, and up to +0.2 m at shallow drafts). The booklet does not explain the difference, so the published table is used as is and the difference is reported here rather than fitted.`,
+    '',
+    `**${agree} / ${verdicts.length} IMO criterion verdicts agree with the booklet.** Largest differences: area 0–30° ${dev('area30').toFixed(3)} m·rad, area 0–40° ${dev('area40').toFixed(3)} m·rad, area 30–40° ${dev('area3040').toFixed(3)} m·rad, angle of maximum GZ ${dev('maxGzAngle').toFixed(1)}°.`,
+    '',
+    '| Condition | Criterion | Simulator | Booklet | Reason |',
+    '| --- | --- | ---: | ---: | --- |',
+  );
+  for (const v of verdicts.filter((x) => !x.agree)) {
+    lines.push(`| ${v.row.title} | ${v.id} | ${v.ours.toFixed(3)} | ${v.theirs.toFixed(3)} | ${KNOWN_VERDICTS[v.row.id]?.reason ?? 'not explained'} |`);
+  }
+  const flagged = rows.filter((r) => r.warnings.length);
+  lines.push(
+    '',
+    '## Extrapolation and balance flags',
+    '',
+    `Results outside the booklet tables, or with a buoyancy centroid more than 0.1 m from LCG, are shown in the app as indicative only. ${flagged.length} of ${rows.length} reference conditions carry a flag:`,
+    '',
+    ...flagged.map((r) => `- ${r.title}: ${r.warnings.join(', ')}${r.warnings.includes('strength-balance') ? ` (LCB − LCG ${r.balance.lcbError.toFixed(2)} m)` : ''}`),
+  );
   lines.push('', '## All conditions', '', '| Condition | Draft F | Draft A | Trim | GoM | Max SF | Max BM | Result |', '| --- | ---: | ---: | ---: | ---: | ---: | ---: | :---: |');
   const cell = (m, d) => `${m.ours.toFixed(d)} / ${m.theirs.toFixed(d)}`;
   for (const r of rows) {
