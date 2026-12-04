@@ -1292,6 +1292,11 @@ export function createScene(canvas, model) {
     }
     pipeRack.geo.attributes.position.needsUpdate = true;
 
+    // Bent geometry needs fresh bounds, or frustum culling would test the previous shape.
+    for (const g of [normalGeo, hullOpaqueGeo, hullCutawayGeo, transomGeo, deckOpaqueGeo, deckCutGeo, pipeRack.geo]) {
+      g.computeBoundingSphere();
+    }
+
     // Keep superstructure, cranes, forecastle and rudder/propeller seated on the deflected hull.
     superParts.aftGroup.position.y = D + dzAt(superParts.aftPivotX);
     superParts.aftGroup.rotation.z = slopeAt(superParts.aftPivotX);
