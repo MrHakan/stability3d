@@ -68,8 +68,8 @@ export function createStore(model, conditions) {
     const prev = state.tanks[id];
     // An empty booklet tank carries the table SG; use a typical density unless the user chose one.
     const sg = prev && (prev.volume > 0 || prev.sgSet) ? prev.sg : defaultSgFor(tank);
-    // Editing a tank drops the booklet's printed free-surface moment for it.
-    state.tanks[id] = { volume: (Math.max(0, Math.min(100, fillPct)) / 100) * tank.capacity, sg };
+    // Editing a tank drops the booklet's printed free-surface moment for it; a chosen density stays.
+    state.tanks[id] = { volume: (Math.max(0, Math.min(100, fillPct)) / 100) * tank.capacity, sg, sgSet: !!prev?.sgSet };
     emit('condition');
   }
 
@@ -86,7 +86,7 @@ export function createStore(model, conditions) {
       if (t.group !== group) continue;
       const prev = state.tanks[t.id];
       const sg = prev && (prev.volume > 0 || prev.sgSet) ? prev.sg : defaultSgFor(t);
-      state.tanks[t.id] = { volume: (fillPct / 100) * t.capacity, sg };
+      state.tanks[t.id] = { volume: (fillPct / 100) * t.capacity, sg, sgSet: !!prev?.sgSet };
     }
     emit('condition');
   }

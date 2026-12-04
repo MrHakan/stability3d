@@ -30,9 +30,9 @@ export const SCENARIOS = [
     id: 'scn-sag',
     label: 'Cargo amidships only',
     lesson: 'sagging',
-    explain: 'All cargo in the middle tanks and nothing at the ends: weight exceeds buoyancy amidships and the hull sags.',
+    explain: 'Cargo in the four middle tank pairs (No.2–5) and the end tanks empty: weight is concentrated amidships and the hull sags.',
     build(model, b) {
-      for (const n of [3, 4, 5]) for (const s of ['p', 's']) fill(model, b.tanks, cot(n, s), 98, CARGO_SG);
+      for (const n of [2, 3, 4, 5]) for (const s of ['p', 's']) fill(model, b.tanks, cot(n, s), 98, CARGO_SG);
       return b;
     },
   },
@@ -40,12 +40,11 @@ export const SCENARIOS = [
     id: 'scn-hog',
     label: 'Ends only',
     lesson: 'hogging',
-    explain: 'Cargo in the end tanks and ballast in the peaks while the middle is empty: buoyancy exceeds weight amidships and the hull hogs.',
+    explain: 'Cargo in No.1 and No.6 tanks with the fore peak and No.1 ballast tanks full while the middle is empty: weight is concentrated at the ends and the hull hogs.',
     build(model, b) {
       for (const n of [1, 6]) for (const s of ['p', 's']) fill(model, b.tanks, cot(n, s), 98, CARGO_SG);
-      for (const s of ['p', 's']) fill(model, b.tanks, `slop-tank-${s}`, 98, CARGO_SG);
+      for (const s of ['p', 's']) fill(model, b.tanks, wbt(1, s), 100, BALLAST_SG);
       fill(model, b.tanks, 'f-p-t-c', 100, BALLAST_SG);
-      fill(model, b.tanks, 'a-p-t-c', 100, BALLAST_SG);
       return b;
     },
   },
@@ -77,10 +76,10 @@ export const SCENARIOS = [
     id: 'scn-light-fwd',
     label: 'Light forward draft',
     lesson: 'slamming',
-    explain: 'Ballast only aft: the ship trims heavily by the stern and the forward draft falls below the heavy-weather minimum (slamming risk).',
+    explain: 'Ballast in No.2–5 tanks, No.1 tanks only 40 % and the fore peak empty: she trims by the stern and the forward draft stays below the heavy-weather minimum (slamming risk).',
     build(model, b) {
-      for (const n of [5, 6]) for (const s of ['p', 's']) fill(model, b.tanks, wbt(n, s), 100, BALLAST_SG);
-      fill(model, b.tanks, 'a-p-t-c', 100, BALLAST_SG);
+      for (const n of [2, 3, 4, 5]) for (const s of ['p', 's']) fill(model, b.tanks, wbt(n, s), 100, BALLAST_SG);
+      for (const s of ['p', 's']) fill(model, b.tanks, wbt(1, s), 40, BALLAST_SG);
       return b;
     },
   },

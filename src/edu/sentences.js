@@ -24,15 +24,13 @@ export function describe(result, limits = 'sea') {
   if (worst) {
     const hog = worst.p.bm >= 0;
     const where = Math.abs(worst.p.x) < 50 ? 'amidships' : worst.p.x < 0 ? 'in the after body' : 'in the fore body';
-    const cause = hog
-      ? 'buoyancy exceeds weight amidships, so the hull bends with its ends down (hogging)'
-      : 'weight exceeds buoyancy amidships, so the hull bends with its middle down (sagging)';
+    const cause = hog ? 'the hull bends with its ends down (hogging)' : 'the hull bends with its middle down (sagging)';
     const level = worst.pct >= 100 ? 'err' : worst.pct >= 90 ? 'warn' : 'ok';
     const wave = result.wave ? (result.wave.mode === 'hog' ? ' on a wave crest amidships' : ' in a wave trough amidships') : ' in still water';
     out.push({
       level,
       topic: 'strength',
-      text: `Bending moment${wave} peaks ${where} at ${frameName(worst.p)}: ${f(worst.pct, 0)} % of the ${hog ? 'hogging' : 'sagging'} ${result.wave ? 'design envelope (permissible still-water + UR S11 wave moment)' : `limit ${limits === 'port' ? 'in port' : 'at sea'}`} — ${cause}.`,
+      text: `Highest bending-moment utilisation${wave} is ${where} at ${frameName(worst.p)}: ${f(worst.pct, 0)} % of the ${hog ? 'hogging' : 'sagging'} ${result.wave ? 'design envelope (permissible still-water + UR S11 wave moment)' : `limit ${limits === 'port' ? 'in port' : 'at sea'}`} — ${cause}.`,
     });
   }
   let worstSf = null;
@@ -57,18 +55,21 @@ export function describe(result, limits = 'sea') {
     topic: 'hydrostatics',
     text: `Ship is ${trimText}; forward draft ${f(fl.draftFwd)} m is ${hw.ok ? 'above' : 'below'} the ${f(hw.minForeDraft, 3)} m heavy-weather minimum${hw.ok ? '' : ' — risk of bottom slamming'}.`,
   });
-  if (fl.trimOutsideTables) {
-    out.push({ level: 'warn', topic: 'hydrostatics', text: 'Trim lies outside the booklet hydrostatic tables (−4 to +1 m); values are extrapolated.' });
+  if (fl.trimOutsideTables || fl.draftOutsideTables) {
+    out.push({ level: 'warn', topic: 'hydrostatics', text: 'Draft or trim lies outside the booklet hydrostatic tables (trim −4 to +1 m); results are extrapolated and indicative only.' });
   }
 
   // Stability.
   const failed = st.criteria.filter((c) => !c.pass);
+  const hedge = st.qualified ? '' : ' (extrapolated tables — indicative only)';
   out.push({
-    level: failed.length ? 'err' : 'ok',
+    level: failed.length ? 'err' : st.qualified ? 'ok' : 'warn',
     topic: 'stability',
-    text: failed.length
-      ? `GoM ${f(st.gom)} m — fails ${failed.map((c) => c.label).join(', ')}.`
-      : `GoM ${f(st.gom)} m — all six IMO intact stability criteria are met.`,
+    text: st.capsize
+      ? `GoM ${f(st.gom)} m — there is no positive righting lever: the ship would capsize.`
+      : failed.length
+        ? `GoM ${f(st.gom)} m — fails ${failed.map((c) => c.label).join(', ')}${hedge}.`
+        : `GoM ${f(st.gom)} m — all six IMO intact stability criteria are met${hedge}.`,
   });
   if (st.gom < st.minGM) {
     out.push({ level: 'err', topic: 'stability', text: `GoM is below the booklet minimum of ${f(st.minGM)} m for this draft and trim.` });
@@ -80,12 +81,21 @@ export function describe(result, limits = 'sea') {
       text: `Free surface in slack tanks raises the effective centre of gravity by ${f(st.ggo)} m (GGo), cutting GoM by the same amount.`,
     });
   }
-  if (Math.abs(result.list) >= 0.5) {
+  if (result.list != null && st.gom <= 0) {
+    out.push({
+      level: 'err',
+      topic: 'stability',
+      text: `Negative GoM: the ship lolls ${f(Math.abs(result.list), 1)}° to ${result.list >= 0 ? 'starboard' : 'port'} until the righting lever builds up. Lower G before correcting the heel.`,
+    });
+  } else if (result.list != null && Math.abs(result.list) >= 0.5) {
     out.push({
       level: Math.abs(result.list) >= 5 ? 'err' : 'warn',
       topic: 'stability',
-      text: `The ship lists ${f(Math.abs(result.list), 1)}° to ${result.list > 0 ? 'starboard' : 'port'} because the centre of gravity is off the centre line.`,
+      text: `The ship lists ${f(Math.abs(result.list), 1)}° to ${result.list > 0 ? 'starboard' : 'port'} because the centre of gravity is off the centre line; the criteria are measured from that angle.`,
     });
+  }
+  if ((result.warnings ?? []).includes('strength-balance')) {
+    out.push({ level: 'warn', topic: 'strength', text: 'The buoyancy curve could not be balanced to within 0.1 m of LCG; shear force and bending moment are indicative only.' });
   }
   if (result.propellerImmersion < 100) {
     out.push({

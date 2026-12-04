@@ -67,6 +67,10 @@ for (const f of scanned) {
   const hits = findForbidden(readFileSync(join(ROOT, f), 'utf8'));
   if (hits.length) fail(`${f}: contains a forbidden identifier (${hits.slice(0, 3).join(', ')})`);
 }
+// File and directory names, including binary and vendored files.
+for (const f of files) {
+  if (findForbidden(f).length) fail(`${f}: path contains a forbidden identifier`);
+}
 // Commit messages on this branch (CI checks out enough history for the pull request range).
 try {
   const range = process.env.GUARD_COMMIT_RANGE || '-50';
@@ -75,8 +79,9 @@ try {
     const [sha1, ...body] = block.trim().split('\n');
     if (sha1 && findForbidden(body.join('\n')).length) fail(`commit ${sha1.slice(0, 7)}: message contains a forbidden identifier`);
   }
-} catch {
-  // No history yet (first commit not made): nothing to scan.
+} catch (err) {
+  // Locally a repository without commits has nothing to scan; in CI a failed history scan is an error.
+  if (process.env.CI) fail(`commit-message scan failed: ${err.message.split('\n')[0]}`);
 }
 
 // 5. No absolute third-party URLs in the shipped site (everything must work offline).

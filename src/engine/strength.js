@@ -157,9 +157,10 @@ export function endCorrection(xs, b, W, lcg, aftRange, fwdRange) {
 /**
  * Shear force and bending moment from weight and buoyancy curves.
  * Buoyancy is first scaled to the displacement; residual end values are removed by a linear
- * correction and reported as closure errors.
+ * correction and reported as closure errors. `balance` reports the buoyancy centroid against `lcg`
+ * before that correction, so an unbalanced curve cannot be hidden by it.
  */
-export function shearAndMoment(xs, w, b, W, ends = null) {
+export function shearAndMoment(xs, w, b, W, ends = null, lcg = ends?.lcg ?? null) {
   const n = xs.length;
   let bb = b;
   if (ends) bb = endCorrection(xs, b, W, ends.lcg, ends.aft, ends.fwd);
@@ -180,7 +181,9 @@ export function shearAndMoment(xs, w, b, W, ends = null) {
   for (let i = 0; i < n; i += 1) bm[i] = bmRaw[i] - (bmEnd * (xs[i] - x0)) / span;
   const buoyancy = new Float64Array(n);
   for (let i = 0; i < n; i += 1) buoyancy[i] = bb[i] * scale;
-  return { sf, bm, buoyancy, load: q, scale, closure: { sf: sfEnd, bm: bmEnd } };
+  const lcb = B > 0 ? trapz(xs, Float64Array.from(xs, (x, i) => x * bb[i])) / B : 0;
+  const balance = { lcb, lcbError: lcg == null ? 0 : lcb - lcg };
+  return { sf, bm, buoyancy, load: q, scale, closure: { sf: sfEnd, bm: bmEnd }, balance };
 }
 
 function extremes(xs, ys) {
@@ -206,7 +209,6 @@ const pct = (value, pos, neg) => {
   return lim ? (Math.abs(value) / Math.abs(lim)) * 100 : null;
 };
 
-/** Values and utilisation at the booklet's check frames, at sea and in port. */
 /**
  * SF and BM at the booklet check frames with their permissible values.
  * With `rule` (a ruleWave() result) the permissible values become still-water permissible + rule wave
@@ -223,11 +225,12 @@ export function checkPoints(model, xs, sf, bm, rule = null) {
     const wSag = rule ? lerp(xs, rule.sag, r.x) : 0;
     const wPos = rule ? Math.abs(lerp(xs, rule.sfPos, r.x)) : 0;
     const wNeg = rule ? -Math.abs(lerp(xs, rule.sfNeg, r.x)) : 0;
+    // Harbour limits are still-water values: a wave case is judged only against the seagoing envelope.
     const allow = {
       bmSea: [r.seaHog + wHog, -r.seaSag + wSag],
-      bmPort: [r.portHog + wHog, -r.portSag + wSag],
+      bmPort: rule ? null : [r.portHog, -r.portSag],
       sfSea: s ? [s.seaPos + wPos, -s.seaNeg + wNeg] : null,
-      sfPort: s ? [s.portPos + wPos, -s.portNeg + wNeg] : null,
+      sfPort: s && !rule ? [s.portPos, -s.portNeg] : null,
     };
     return {
       frame: r.frame,
@@ -235,9 +238,9 @@ export function checkPoints(model, xs, sf, bm, rule = null) {
       sf: sfv,
       bm: bmv,
       bmPctSea: pct(bmv, ...allow.bmSea),
-      bmPctPort: pct(bmv, ...allow.bmPort),
+      bmPctPort: allow.bmPort ? pct(bmv, ...allow.bmPort) : null,
       sfPctSea: s ? pct(sfv, ...allow.sfSea) : null,
-      sfPctPort: s ? pct(sfv, ...allow.sfPort) : null,
+      sfPctPort: allow.sfPort ? pct(sfv, ...allow.sfPort) : null,
       allow,
     };
   });
@@ -248,6 +251,9 @@ export function checkPoints(model, xs, sf, bm, rule = null) {
  * buoyancy the Bonjean stations miss (stern overhang, bulb) and close the moment balance.
  * Calibrated once against all booklet loading conditions (see docs/VALIDATION.md); not a booklet value.
  */
+/** Buoyancy centroid allowed to miss LCG (m) before a strength result is flagged as unbalanced. */
+export const BALANCE_TOLERANCE = 0.1;
+
 export const END_BLOCK_LENGTH = 20;
 
 /** End blocks at the aft and forward ends of the hull. */
@@ -272,6 +278,7 @@ export function strength(model, loaded, float, xs = grid(model)) {
     sf: res.sf,
     bm: res.bm,
     buoyancyScale: res.scale,
+    balance: res.balance,
     closure: {
       sf: res.closure.sf,
       bm: res.closure.bm,

@@ -289,7 +289,7 @@ def bonjean(book: Booklet, first=431, last=443) -> dict:
 
 
 # ── Minimum GoM / maximum KG ───────────────────────────────────────────────
-def gm_limits(book: Booklet, first=445, last=453) -> dict:
+def gm_limits(book: Booklet, first=444, last=453) -> dict:
     tables = []
     for page in range(first, last + 1):
         text = book.text(page)

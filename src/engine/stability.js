@@ -23,15 +23,23 @@ export function floodAngle(model, draft, trim) {
   return a + ((trim - f.trims[lo]) / (f.trims[lo + 1] - f.trims[lo])) * (b - a);
 }
 
-/** Booklet minimum GoM and maximum KG at (draft, trim); clamped to the table range. */
+/**
+ * Booklet minimum GoM and maximum KG at (draft, trim). Outside the table the nearest values are used
+ * and `outside` says so — the requirement is then not a booklet value.
+ */
 export function gmRequirement(model, draft, trim) {
   const g = model.gm;
-  const clampT = Math.max(g.trims[0], Math.min(g.trims[g.trims.length - 1], trim));
+  const t0 = g.trims[0];
+  const t1 = g.trims[g.trims.length - 1];
+  const d0 = Math.max(...g.tables.map((t) => t.drafts[0]));
+  const d1 = Math.min(...g.tables.map((t) => t.drafts[t.drafts.length - 1]));
+  const clampT = Math.max(t0, Math.min(t1, trim));
   const pick = (key) => {
     const byTrim = g.tables.map((t) => lerpClamped(t.drafts, t[key], draft));
     return lerp(g.trims, byTrim, clampT);
   };
-  return { minGM: pick('minGM'), maxKG: pick('maxKG') };
+  const outside = trim < t0 - 1e-9 || trim > t1 + 1e-9 || draft < d0 - 1e-9 || draft > d1 + 1e-9;
+  return { minGM: pick('minGM'), maxKG: pick('maxKG'), outside };
 }
 
 /** Simpson integral of f on [a, b] with n (even) intervals, f in metres, result m·rad. */
@@ -52,11 +60,52 @@ export const IMO_CRITERIA = [
   { id: 'gom', label: 'Initial GoM', unit: 'm', min: 0.15 },
 ];
 
+/** Range of the cross-curve tables: drafts and trims they cover. */
+function knRange(model) {
+  const k = model.kn;
+  return {
+    d0: Math.max(...k.tables.map((t) => t.drafts[0])),
+    d1: Math.min(...k.tables.map((t) => t.drafts[t.drafts.length - 1])),
+    t0: k.trims[0],
+    t1: k.trims[k.trims.length - 1],
+  };
+}
+
+/** First angle in [from, to] where f crosses zero going upwards (bisection on a 0.25° scan), or null. */
+function firstRise(f, from, to) {
+  let a = from;
+  let fa = f(a);
+  if (fa >= 0) return from;
+  for (let b = from + 0.25; b <= to + 1e-9; b += 0.25) {
+    const fb = f(b);
+    if (fb >= 0) {
+      let lo = a;
+      let hi = b;
+      for (let i = 0; i < 40; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (f(mid) >= 0) hi = mid;
+        else lo = mid;
+      }
+      return (lo + hi) / 2;
+    }
+    a = b;
+    fa = fb;
+  }
+  return null;
+}
+
 /**
- * GZ curve and criteria.
- * float: equilibrium result; kgo: KG corrected for free surface (KG + ΣFSM/W).
+ * GZ curve, list and IMO criteria.
+ * float: equilibrium result; kg: solid KG; ggo: free-surface rise ΣFSM/W; tcg: transverse centre of
+ * gravity (m, starboard positive).
+ *
+ * Free surface is applied as GGo at every angle (GZ = KN − KGo·sin θ), the uniform correction of the
+ * IS Code. With an off-centre G the curve is the one for heel towards the low side,
+ * GZ = KN − KGo·sin θ − |TCG|·cos θ; the ship floats at the first angle where it reaches zero (the
+ * list, or the angle of loll when GoM is negative) and the areas are measured from that angle.
+ * Peaks and the ≥ 30° lever are searched only up to the downflooding angle.
  */
-export function stability(model, float, kg, ggo) {
+export function stability(model, float, kg, ggo, tcg = 0) {
   const kgo = kg + ggo;
   const gom = float.kmt - kgo;
   // Cross curves are indexed by moulded draft.
@@ -64,65 +113,92 @@ export function stability(model, float, kg, ggo) {
   const trim = float.trim;
   const angles = [0, ...model.kn.angles.filter((a) => a >= 5)];
   const kn = angles.map((a) => (a === 0 ? 0 : knAt(model, draft, trim, a)));
-  const gz = angles.map((a, i) => kn[i] - kgo * Math.sin(a * DEG));
+  const upright = angles.map((a, i) => kn[i] - kgo * Math.sin(a * DEG));
   // Initial slope equals GoM; add a 2° point from it so the spline starts on the tangent.
-  const sx = [0, 2, ...angles.slice(1)];
-  const sy = [0, gom * Math.sin(2 * DEG), ...gz.slice(1)];
-  const f = spline(sx, sy);
+  const f0 = spline([0, 2, ...angles.slice(1)], [0, gom * Math.sin(2 * DEG), ...upright.slice(1)]);
+  const off = Math.abs(tcg);
+  const f = (a) => f0(a) - off * Math.cos(a * DEG);
   const fr = (rad) => f(rad / DEG);
   const thetaF = floodAngle(model, float.draftMid, trim);
+  const maxAngle = Math.min(70, thetaF);
+
+  // Equilibrium heel: list towards the low side, or the angle of loll.
+  let heel = 0;
+  if (off > 1e-6 || gom <= 0) {
+    const start = off > 1e-6 ? 0 : 0.25;
+    heel = firstRise(f, start, 70);
+  }
+  const capsize = heel === null;
+  const list = capsize ? null : (tcg < 0 ? -1 : 1) * heel;
+
+  const from = capsize ? 0 : heel;
   const lim40 = Math.min(40, thetaF);
-  const area30 = simpson(fr, 0, 30 * DEG);
-  const area40 = simpson(fr, 0, lim40 * DEG);
-  const area3040 = lim40 > 30 ? simpson(fr, 30 * DEG, lim40 * DEG) : 0;
+  const area = (a, b) => (b > a ? simpson(fr, a * DEG, b * DEG) : 0);
+  const area30 = area(from, 30);
+  const area40 = area(from, lim40);
+  const area3040 = area(Math.max(30, from), lim40);
+
+  const curve = [];
+  for (let a = 0; a <= 70.0001; a += 0.5) curve.push({ angle: a, gz: f(a) });
   let maxGz = -Infinity;
   let maxGzAngle = 0;
-  const curve = [];
-  for (let a = 0; a <= 70.0001; a += 0.5) {
+  let gz30 = -Infinity; // largest GZ at an angle ≥ 30°, up to downflooding
+  const probe = (a) => {
     const v = f(a);
-    curve.push({ angle: a, gz: v });
     if (v > maxGz) {
       maxGz = v;
       maxGzAngle = a;
     }
-  }
-  // Refine the peak with a parabola through its neighbours.
-  const k = Math.round(maxGzAngle / 0.5);
-  if (k > 0 && k < curve.length - 1) {
-    const y0 = curve[k - 1].gz;
-    const y1 = curve[k].gz;
-    const y2 = curve[k + 1].gz;
+    if (a >= 30 && v > gz30) gz30 = v;
+  };
+  for (let a = 0; a <= maxAngle + 1e-9; a += 0.5) probe(a);
+  probe(maxAngle); // include the downflooding angle itself
+  // Refine an interior peak with a parabola through its neighbours.
+  if (maxGzAngle > 0.5 && maxGzAngle < maxAngle - 0.5) {
+    const y0 = f(maxGzAngle - 0.5);
+    const y1 = f(maxGzAngle);
+    const y2 = f(maxGzAngle + 0.5);
     const den = y0 - 2 * y1 + y2;
     if (den < 0) {
-      const off = (0.5 * (y0 - y2)) / den;
-      maxGzAngle += off * 0.5;
-      maxGz = y1 - 0.25 * (y0 - y2) * off;
+      const shift = (0.5 * (y0 - y2)) / den;
+      maxGzAngle += shift * 0.5;
+      maxGz = y1 - 0.25 * (y0 - y2) * shift;
     }
   }
-  let gz30 = -Infinity; // largest GZ at an angle ≥ 30°
-  for (const p of curve) if (p.angle >= 30 && p.gz > gz30) gz30 = p.gz;
+  if (capsize) {
+    maxGz = Math.max(...curve.map((p) => p.gz));
+    gz30 = -Infinity;
+  }
+
   const values = { area30, area40, area3040, gz30, maxGzAngle, gom };
-  const criteria = IMO_CRITERIA.map((c) => ({ ...c, value: values[c.id], pass: values[c.id] >= c.min }));
+  const criteria = IMO_CRITERIA.map((c) => ({ ...c, value: values[c.id], pass: !capsize && values[c.id] >= c.min }));
   const req = gmRequirement(model, float.draftMid, trim);
+  const r = knRange(model);
+  const warnings = [];
+  if (float.trimOutsideTables || float.draftOutsideTables) warnings.push('hydrostatics');
+  if (draft < r.d0 || draft > r.d1 || trim < r.t0 || trim > r.t1) warnings.push('cross-curves');
+  if (req.outside) warnings.push('gm-table');
+  if (capsize) warnings.push('capsize');
   return {
     kg,
     ggo,
     kgo,
     gom,
-    points: angles.map((a, i) => ({ angle: a, kn: kn[i], gz: gz[i] })),
+    tcg,
+    list,
+    heel: capsize ? null : heel,
+    capsize,
+    points: angles.map((a, i) => ({ angle: a, kn: kn[i], gz: upright[i] - off * Math.cos(a * DEG) })),
     curve,
     maxGz,
     maxGzAngle,
     floodAngle: thetaF,
     criteria,
-    allPass: criteria.every((c) => c.pass) && gom >= req.minGM,
+    allPass: !capsize && criteria.every((c) => c.pass) && gom >= req.minGM,
     minGM: req.minGM,
     maxKG: req.maxKG,
+    // Verdicts rest on extrapolated tables when this is non-empty; the UI must say so.
+    warnings,
+    qualified: warnings.length === 0,
   };
-}
-
-/** Heel angle (deg) from a transverse centre of gravity offset, small-angle with GoM. */
-export function listAngle(tcg, gom) {
-  if (!(gom > 0)) return Math.sign(tcg) * 90;
-  return Math.atan(tcg / gom) / DEG;
 }
