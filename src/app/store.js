@@ -36,6 +36,7 @@ export function createStore(model, conditions) {
     crestX: 0,
     exaggeration: 25,
     heat: 'bm',
+    xray: true,
     limits: 'sea',
     chart: 'strength',
     selectedTank: null,

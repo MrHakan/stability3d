@@ -65,7 +65,7 @@
       </div>
 
       <div class="plan-wrap">
-        <svg id="tank-plan" class="tank-plan" role="img" aria-label="Tank plan, plan view; click a tank to edit it"></svg>
+        <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; choose a tank to edit it"></svg>
       </div>
 
       <div class="scenario-list" aria-label="Loading mistakes">
@@ -75,6 +75,7 @@
 
       <div id="tank-groups" class="tank-groups"></div>
     </aside>
+
 
     <!-- Centre: 3D stage + charts -->
     <section class="stage" aria-label="3D view and charts">
@@ -90,6 +91,9 @@
             <button class="seg-btn" role="radio" data-heat="bm" aria-checked="true">BM / allowable</button>
             <button class="seg-btn" role="radio" data-heat="sf" aria-checked="false">SF / allowable</button>
             <button class="seg-btn" role="radio" data-heat="none" aria-checked="false">Plain</button>
+          </div>
+          <div class="seg" role="group" aria-label="Hull cutaway">
+            <button class="seg-btn" id="xray-btn" type="button" aria-pressed="true" title="Toggle cutaway hull to see cargo and ballast tanks">X-ray</button>
           </div>
         </div>
         <div class="scene-controls">

@@ -98,17 +98,20 @@ await step('clicking a tank on the plan selects its row', async () => {
 });
 
 await step('wave crest and trough balance keep W and LCG', async () => {
+  // Wait for the recompute rather than a fixed delay: slow CI renderers can take longer than a frame.
+  const waveIs = (mode) => page.waitForFunction((m) => (window.__stability3d?.result?.wave?.mode ?? 'still') === m, mode, { timeout: 15000 });
   await page.click('[data-wave="hog"]');
-  await page.waitForTimeout(400);
+  await waveIs('hog');
   let s = await app();
   assert(s.wave?.mode === 'hog', 'hog mode');
   assert(Math.abs(s.wave.cons.displacement) < 0.1 && Math.abs(s.wave.cons.lcg) < 0.1, 'conservation');
   await page.click('[data-wave="sag"]');
-  await page.waitForTimeout(400);
+  await waveIs('sag');
   s = await app();
   assert(s.wave?.mode === 'sag', 'sag mode');
   await page.screenshot({ path: `${OUT}/02-sag.png` });
   await page.click('[data-wave="still"]');
+  await waveIs('still');
 });
 
 await step('loading mistakes teach hogging, sagging and list', async () => {
@@ -133,6 +136,18 @@ await step('chart tabs and the check-point table', async () => {
   assert(await page.locator('#points-table tbody tr').count() === 15, '15 check frames');
   await page.click('[data-limits="port"]');
   assert(await page.locator('#points-table caption:has-text("harbour")').count() === 1, 'harbour limits');
+  // A wave case is judged at sea: the harbour radio is disabled and unchecked, and comes back in still water.
+  const waveIs = (mode) => page.waitForFunction((m) => (window.__stability3d?.result?.wave?.mode ?? 'still') === m, mode, { timeout: 15000 });
+  await waveIs('still');
+  await page.click('[data-wave="sag"]');
+  await waveIs('sag');
+  const lim = () => page.evaluate(() => [...document.querySelectorAll('[data-limits]')].map((b) => `${b.dataset.limits}:${b.getAttribute('aria-checked')}:${b.disabled}`).join(' '));
+  assert((await lim()) === 'sea:true:false port:false:true', `limits in wave mode: ${await lim()}`);
+  assert(await page.locator('#wave-height').isEnabled(), 'wave sliders enabled on a wave');
+  await page.click('[data-wave="still"]');
+  await waveIs('still');
+  assert((await lim()) === 'sea:false:false port:true:false', `limits back in still water: ${await lim()}`);
+  assert(await page.locator('#wave-height').isDisabled(), 'wave sliders disabled in still water');
   await page.click('[data-limits="sea"]');
   await page.click('[data-chart="strength"]');
 });
@@ -177,6 +192,10 @@ await step('narrow screen layout has no horizontal overflow', async () => {
   await phone.goto(base);
   await phone.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const order = () => [...document.querySelectorAll('#view-sim > *')].map((e) => e.classList[e.classList.length - 1]).join(' ');
+  const phoneOrder = await phone.evaluate(order);
+  assert(phoneOrder.startsWith('stage panel-loading'), `phone DOM order: ${phoneOrder}`);
+  assert((await page.evaluate(order)).startsWith('panel-loading stage'), 'desktop DOM order');
   await phone.screenshot({ path: `${OUT}/03-phone.png`, fullPage: false });
   await phone.close();
   assert(overflow <= 1, `horizontal overflow ${overflow}px`);

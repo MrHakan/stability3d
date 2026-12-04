@@ -14,7 +14,7 @@ import { createQuiz } from '../ui/quiz-view.js';
 import { registerServiceWorker } from './pwa.js';
 import { presetLabel } from './labels.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.2.0';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -119,7 +119,28 @@ async function main() {
 
   // Harbour limits are still-water values; a wave case is always judged against the seagoing envelope.
   const limits = () => (state.wave === 'still' ? state.limits : 'sea');
-  const viewOpts = () => ({ exaggeration: state.exaggeration, heat: state.heat, limits: limits(), wave: state.wave });
+  const viewOpts = () => ({
+    exaggeration: state.exaggeration,
+    heat: state.heat,
+    xray: state.xray,
+    limits: limits(),
+    wave: state.wave,
+    selectedTank: state.selectedTank,
+  });
+
+  // On phones the stage is shown first; keep the DOM (and so the Tab order) in the same order.
+  const phone = window.matchMedia('(max-width: 760px)');
+  const placeStage = () => {
+    const sim = $('#view-sim');
+    const stage = sim.querySelector('.stage');
+    const loading = sim.querySelector('.panel-loading');
+    const active = document.activeElement;
+    if (phone.matches) sim.insertBefore(stage, loading);
+    else sim.insertBefore(loading, stage);
+    if (active && active !== document.activeElement && active.isConnected) active.focus({ preventScroll: true });
+  };
+  phone.addEventListener('change', placeStage);
+  placeStage();
 
   // ── Charts ────────────────────────────────────────────────────────────
   const chart = $('#chart');
@@ -160,16 +181,27 @@ async function main() {
     });
   }
 
+  // The radios show the limits actually applied; the stored harbour choice returns in still water.
+  function syncLimitButtons() {
+    for (const id of ['#wave-length', '#wave-height', '#crest-x']) {
+      const input = document.querySelector(id);
+      if (input) input.disabled = state.wave === 'still';
+    }
+    for (const b of document.querySelectorAll('[data-limits]')) {
+      b.setAttribute('aria-checked', String(b.dataset.limits === limits()));
+      if (b.dataset.limits === 'port') {
+        b.disabled = state.wave !== 'still';
+        b.title = b.disabled ? 'Harbour limits apply in still water only' : '';
+      }
+    }
+  }
+
   function renderAll() {
     renderSummary($('#summary'), result);
     renderCriteria($('#criteria'), result);
     renderStrength($('#strength-summary'), result, limits());
     renderSentences($('#sentences'), result, limits(), openHelp);
-    const port = document.querySelector('[data-limits="port"]');
-    if (port) {
-      port.disabled = state.wave !== 'still';
-      port.title = port.disabled ? 'Harbour limits apply in still water only' : '';
-    }
+    syncLimitButtons();
     const rec = conditions.find((c) => c.id === state.presetId);
     renderBookletCompare($('#booklet-compare'), result, rec, pristine && state.wave === 'still' && state.fsmMode === 'actual');
     panel.update(state, result.loaded);
@@ -182,8 +214,9 @@ async function main() {
   store.on((_s, what) => {
     if (what === 'condition') recompute();
     else if (['wave', 'waveLength', 'waveHeight', 'crestX', 'fsmMode'].includes(what)) recompute();
-    else if (['exaggeration', 'heat'].includes(what)) scene?.setView(viewOpts());
+    else if (['exaggeration', 'heat', 'xray'].includes(what)) scene?.setView(viewOpts());
     else if (what === 'limits') {
+      syncLimitButtons();
       renderStrength($('#strength-summary'), result, limits());
       renderSentences($('#sentences'), result, limits(), openHelp);
       drawChart();
@@ -191,7 +224,8 @@ async function main() {
     } else if (what === 'chart') drawChart();
     else if (what === 'selectedTank') {
       plan.update(store.fillOf, state.selectedTank);
-      panel.update(state, result.loaded);
+      if (result) panel.update(state, result.loaded);
+      scene?.setView(viewOpts());
     }
   });
   // Any slider edit means the condition no longer matches the booklet.
@@ -220,7 +254,18 @@ async function main() {
     store.set('crestX', 0);
     document.body.dataset.wave = mode;
   });
-  segmented('heat', 'heat');
+  segmented('heat', 'heat', (mode) => {
+    document.body.dataset.heat = mode;
+  });
+  document.body.dataset.heat = state.heat;
+  const xrayBtn = $('#xray-btn');
+  if (xrayBtn) {
+    xrayBtn.addEventListener('click', () => {
+      const next = !state.xray;
+      xrayBtn.setAttribute('aria-pressed', String(next));
+      store.set('xray', next);
+    });
+  }
   segmented('limits', 'limits');
   segmented('chart', 'chart');
 
