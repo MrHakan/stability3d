@@ -504,8 +504,11 @@ export function drawGz(canvas, result) {
     : [];
   legendItems.push(
     ...(s.capsize ? [] : [
-      { label: `${fromTxt}–30° (${crit('area30').toFixed(3)} m·rad)`, color: t.area1, stroke: t.sf, fill: true },
-      { label: `${Math.max(30, from).toFixed(0)}–${lim40.toFixed(0)}° (${crit('area3040').toFixed(3)} m·rad)`, color: t.area2, stroke: t.bm, fill: true },
+      // Same guards as the shading below: an interval is listed only when it is not empty.
+      ...(from < 30 ? [{ label: `${fromTxt}–30° (${crit('area30').toFixed(3)} m·rad)`, color: t.area1, stroke: t.sf, fill: true }] : []),
+      ...(lim40 > Math.max(30, from)
+        ? [{ label: `${Math.max(30, from).toFixed(Math.max(30, from) % 1 ? 1 : 0)}–${lim40.toFixed(lim40 % 1 ? 1 : 0)}° (${crit('area3040').toFixed(3)} m·rad)`, color: t.area2, stroke: t.bm, fill: true }]
+        : []),
     ]),
     { label: `Max ${s.maxGz.toFixed(2)} m @ ${s.maxGzAngle.toFixed(1)}°`, color: t.bm, dot: true },
     { label: `GoM ${s.gom.toFixed(2)} m`, color: t.axis, dash: true },

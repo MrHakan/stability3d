@@ -46,6 +46,37 @@
   </header>
 
   <main id="view-sim" class="view view-sim" role="tabpanel" aria-labelledby="tab-sim">
+    <!-- Left: loading panel -->
+    <aside class="panel panel-loading" aria-label="Loading">
+      <div class="panel-head">
+        <h2>Loading <button class="help-btn" data-help="loading" aria-label="Help: loading">?</button></h2>
+      </div>
+
+      <label class="field">
+        <span>Condition</span>
+        <select id="preset-select"></select>
+      </label>
+      <div class="row gap">
+        <button class="btn" id="reset-btn" title="Reload the selected condition">Reset</button>
+        <button class="btn" id="empty-btn" title="Empty every tank">Empty all</button>
+        <label class="check" title="Use the maximum free-surface moment for every slack tank">
+          <input type="checkbox" id="fsm-max"> Max FSM
+        </label>
+      </div>
+
+      <div class="plan-wrap">
+        <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; choose a tank to edit it"></svg>
+      </div>
+
+      <div class="scenario-list" aria-label="Loading mistakes">
+        <span class="label">Try a loading mistake</span>
+        <div class="chips" id="scenario-chips"></div>
+      </div>
+
+      <div id="tank-groups" class="tank-groups"></div>
+    </aside>
+
+
     <!-- Centre: 3D stage + charts -->
     <section class="stage" aria-label="3D view and charts">
       <div class="scene-wrap" id="scene-wrap">
@@ -100,37 +131,6 @@
         </div>
       </div>
     </section>
-
-    <!-- Left: loading panel -->
-    <aside class="panel panel-loading" aria-label="Loading">
-      <div class="panel-head">
-        <h2>Loading <button class="help-btn" data-help="loading" aria-label="Help: loading">?</button></h2>
-      </div>
-
-      <label class="field">
-        <span>Condition</span>
-        <select id="preset-select"></select>
-      </label>
-      <div class="row gap">
-        <button class="btn" id="reset-btn" title="Reload the selected condition">Reset</button>
-        <button class="btn" id="empty-btn" title="Empty every tank">Empty all</button>
-        <label class="check" title="Use the maximum free-surface moment for every slack tank">
-          <input type="checkbox" id="fsm-max"> Max FSM
-        </label>
-      </div>
-
-      <div class="plan-wrap">
-        <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; choose a tank to edit it"></svg>
-      </div>
-
-      <div class="scenario-list" aria-label="Loading mistakes">
-        <span class="label">Try a loading mistake</span>
-        <div class="chips" id="scenario-chips"></div>
-      </div>
-
-      <div id="tank-groups" class="tank-groups"></div>
-    </aside>
-
 
     <!-- Right: results -->
     <aside class="panel panel-results" id="results" aria-label="Results" tabindex="-1">

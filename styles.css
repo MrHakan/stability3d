@@ -205,7 +205,7 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: minmax(296px, 348px) minmax(0, 1fr) minmax(304px, 360px);
   gap: 1px; background: var(--line);
 }
-/* The stage comes first in the DOM (phones show it first); wider layouts place the columns explicitly. */
+/* main.js moves the stage first in the DOM on phones so focus order follows the stacked layout. */
 .view-sim > .panel-loading { grid-column: 1; grid-row: 1; }
 .view-sim > .stage { grid-column: 2; grid-row: 1; }
 .view-sim > .panel-results { grid-column: 3; grid-row: 1; }

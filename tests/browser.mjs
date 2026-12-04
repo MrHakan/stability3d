@@ -187,6 +187,10 @@ await step('narrow screen layout has no horizontal overflow', async () => {
   await phone.goto(base);
   await phone.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const order = () => [...document.querySelectorAll('#view-sim > *')].map((e) => e.classList[e.classList.length - 1]).join(' ');
+  const phoneOrder = await phone.evaluate(order);
+  assert(phoneOrder.startsWith('stage panel-loading'), `phone DOM order: ${phoneOrder}`);
+  assert((await page.evaluate(order)).startsWith('panel-loading stage'), 'desktop DOM order');
   await phone.screenshot({ path: `${OUT}/03-phone.png`, fullPage: false });
   await phone.close();
   assert(overflow <= 1, `horizontal overflow ${overflow}px`);

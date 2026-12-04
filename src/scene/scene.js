@@ -56,8 +56,8 @@ const DECK_MARGIN = 3.0; // m, display-only outer deck band over wing tanks
 
 const NO_ALLOW_COLOR = new THREE.Color(0x5b6474);
 const ALLOW_KEYS = ['bmSea', 'bmPort', 'sfSea', 'sfPort'];
-const TANK_CLEARANCE = 0.45; // m inward from outer shell for tank wireframe/shell
-const LIQUID_CLEARANCE = 0.55; // m inward from outer shell for tank liquid
+const TANK_CLEARANCE = 1.0; // m inward from outer shell; covers hull facets between section rings
+const LIQUID_CLEARANCE = 1.1; // m inward from outer shell for tank liquid
 const TANK_Z_MARGIN = 0.15; // m inward from keel and deck
 const TANK_Z_STOPS = [1.0, 2.0, 3.0, 5.2, 7.6, 10.2, 12.8, 16.0, 20.0];
 const LIQUID_T = [0, 0.15, 0.35, 0.6, 0.85, 1.0];
@@ -1314,7 +1314,12 @@ export function createScene(canvas, model) {
     const states = new Map(loaded.items.filter((i) => i.kind === 'tank').map((i) => [i.id, i]));
     for (const tv of tankViews) {
       const s = states.get(tv.tank.id);
-      const level = liquidLevel(tv.tank, s, tv.boxes);
+      let level = liquidLevel(tv.tank, s, tv.boxes);
+      // A tank with any liquid shows at least a thin layer in its lowest drawn part (clipping raises floors).
+      if (level != null && s?.volume > 0 && tv.parts.length) {
+        const floor = Math.min(...tv.parts.map((p) => p.z0));
+        level = Math.max(level, floor + 0.08);
+      }
       for (const p of tv.parts) {
         if (level == null || level <= p.z0 + 0.02) {
           p.liquid.visible = false;

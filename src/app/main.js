@@ -128,6 +128,20 @@ async function main() {
     selectedTank: state.selectedTank,
   });
 
+  // On phones the stage is shown first; keep the DOM (and so the Tab order) in the same order.
+  const phone = window.matchMedia('(max-width: 760px)');
+  const placeStage = () => {
+    const sim = $('#view-sim');
+    const stage = sim.querySelector('.stage');
+    const loading = sim.querySelector('.panel-loading');
+    const active = document.activeElement;
+    if (phone.matches) sim.insertBefore(stage, loading);
+    else sim.insertBefore(loading, stage);
+    if (active && active !== document.activeElement && active.isConnected) active.focus({ preventScroll: true });
+  };
+  phone.addEventListener('change', placeStage);
+  placeStage();
+
   // ── Charts ────────────────────────────────────────────────────────────
   const chart = $('#chart');
   const pointsTable = $('#points-table');
