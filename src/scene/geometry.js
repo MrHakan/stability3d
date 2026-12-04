@@ -45,11 +45,13 @@ export function deckOutline(model, n = 80) {
     const x = aft + ((fwd - aft) * i) / n;
     let y;
     if (x < sec.xs[0]) {
-      // Transom: carry the AP breadth aft, narrowing slightly.
-      y = top[0] * (1 - 0.25 * ((sec.xs[0] - x) / (sec.xs[0] - aft)));
+      // Transom stern: smooth quadratic tuck aft of AP, staying broad at the deck.
+      const t = (sec.xs[0] - x) / (sec.xs[0] - aft);
+      y = top[0] * (1 - 0.28 * t * t);
     } else if (x > sec.xs[sec.xs.length - 1]) {
-      // Stem: taper to a point.
-      y = top[top.length - 1] * (1 - (x - sec.xs[sec.xs.length - 1]) / (fwd - sec.xs[sec.xs.length - 1]));
+      // Pointed bow: gentle convex stem curve closing to zero at the forward end.
+      const t = (x - sec.xs[sec.xs.length - 1]) / (fwd - sec.xs[sec.xs.length - 1]);
+      y = t >= 1 ? 0 : top[top.length - 1] * (1 - t ** 1.35);
     } else {
       y = lerp(sec.xs, top, x);
     }

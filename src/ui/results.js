@@ -20,13 +20,13 @@ export function renderSummary(root, result) {
   const hw = result.heavyWeather;
   root.innerHTML = `
     <div class="stat-grid">
-      ${stat('Displacement', f(fl.displacement, 0), ' t')}
+      ${stat('Displacement', f(fl.displacement, 0), ' t', 'stat-key')}
       ${stat('Deadweight', f(fl.deadweight, 0), ' t')}
       ${stat('Draft fwd', f(fl.draftFwd), ' m', hw.ok ? '' : 'is-warn')}
-      ${stat('Draft mid', f(fl.draftMid), ' m')}
+      ${stat('Draft mid', f(fl.draftMid), ' m', 'stat-key')}
       ${stat('Draft aft', f(fl.draftAft), ' m')}
       ${stat('Trim', trimText, '', result.float.trimOutsideTables ? 'is-warn' : '')}
-      ${stat('GoM', f(st.gom), ' m', st.gom < st.minGM || st.gom < 0.15 ? 'is-err' : '')}
+      ${stat('GoM', f(st.gom), ' m', st.gom < st.minGM || st.gom < 0.15 ? 'stat-key is-err' : 'stat-key')}
       ${stat('List', listText, '', Math.abs(list) >= 5 ? 'is-err' : Math.abs(list) >= 0.5 ? 'is-warn' : '')}
       ${stat('KG / KGo', `${f(st.kg)} / ${f(st.kgo)}`, ' m')}
       ${stat('Min GoM (booklet)', f(st.minGM), ' m')}
@@ -55,8 +55,8 @@ export function renderCriteria(root, result) {
       const d = c.unit === '°' ? 1 : 3;
       return `<tr class="${c.pass ? 'pass' : 'fail'}">
         <th scope="row">${esc(c.label)}</th>
-        <td>${f(c.value, d)} <small>${c.unit}</small></td>
-        <td>≥ ${f(c.min, c.unit === '°' ? 0 : 3)}</td>
+        <td class="num">${f(c.value, d)} <small>${c.unit}</small></td>
+        <td class="num">≥ ${f(c.min, c.unit === '°' ? 0 : 3)}</td>
         <td><span class="pill ${c.pass ? 'pill-ok' : 'pill-err'}">${c.pass ? 'Pass' : 'Fail'}</span></td>
       </tr>`;
     })
@@ -65,7 +65,7 @@ export function renderCriteria(root, result) {
   root.innerHTML = `<table class="crit-table">
     <thead><tr><th scope="col">Criterion</th><th scope="col">Value</th><th scope="col">Required</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead>
     <tbody>${rows}
-      <tr class="${gmOk ? 'pass' : 'fail'}"><th scope="row">GoM vs booklet minimum</th><td>${f(st.gom, 3)} <small>m</small></td><td>≥ ${f(st.minGM, 3)}</td>
+      <tr class="${gmOk ? 'pass' : 'fail'}"><th scope="row">GoM vs booklet minimum</th><td class="num">${f(st.gom, 3)} <small>m</small></td><td class="num">≥ ${f(st.minGM, 3)}</td>
       <td><span class="pill ${gmOk ? 'pill-ok' : 'pill-err'}">${gmOk ? 'Pass' : 'Fail'}</span></td></tr>
     </tbody></table>
     <p class="note">Flooding angle ${st.floodAngle >= 90 ? 'not reached below 90°' : `${f(st.floodAngle, 1)}°`} (pump-room fan opening). FSM correction GGo ${f(st.ggo, 3)} m.</p>`;

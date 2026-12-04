@@ -17,7 +17,7 @@ export function createTankPanel(root, model, store) {
     details.dataset.group = group;
     if (group === 'cargo' || group === 'ballast') details.open = true;
     const summary = document.createElement('summary');
-    summary.innerHTML = `<span class="group-name">${GROUP_LABELS[group]}</span><span class="group-total" data-total></span>`;
+    summary.innerHTML = `<span class="group-dot group-dot-${group}" aria-hidden="true"></span><span class="group-name">${GROUP_LABELS[group]}</span><span class="group-total" data-total></span>`;
     details.append(summary);
 
     const all = document.createElement('div');
@@ -44,13 +44,19 @@ export function createTankPanel(root, model, store) {
         <label class="tank-name" for="${sliderId}" title="${t.name}">${displayName(t)}</label>
         <input class="tank-slider" id="${sliderId}" type="range" min="0" max="100" step="0.5" value="0" aria-describedby="${sliderId}-out">
         <output class="tank-fill" id="${sliderId}-out">0 %</output>
-        <label class="tank-sg"><span class="sr-only">Density of ${displayName(t)} (t/m³)</span>
+        <label class="tank-sg" title="Specific gravity (t/m³)"><span class="sr-only">Density of ${displayName(t)} (t/m³)</span>
           <input type="number" min="0.6" max="1.6" step="0.001" inputmode="decimal" value="${defaultSgFor(t).toFixed(3)}">
         </label>
         <span class="tank-weight" data-weight>0 t</span>`;
       const slider = row.querySelector('.tank-slider');
       const sg = row.querySelector('.tank-sg input');
-      slider.addEventListener('input', () => store.setTankFill(t.id, Number(slider.value)));
+      const selectThis = () => store.set('selectedTank', t.id);
+      row.addEventListener('pointerdown', selectThis);
+      slider.addEventListener('focus', selectThis);
+      slider.addEventListener('input', () => {
+        store.set('selectedTank', t.id);
+        store.setTankFill(t.id, Number(slider.value));
+      });
       sg.addEventListener('change', () => store.setTankSg(t.id, Number(sg.value)));
       list.append(row);
       rows.set(t.id, { row, slider, sg, out: row.querySelector('.tank-fill'), weight: row.querySelector('[data-weight]') });
@@ -84,7 +90,8 @@ export function createTankPanel(root, model, store) {
     const r = rows.get(id);
     if (!r) return;
     r.row.closest('details').open = true;
-    r.row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    r.row.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     r.slider.focus({ preventScroll: true });
   }
 

@@ -1,4 +1,4 @@
-// Plan view of the tank arrangement as SVG. Click a tank to select it.
+// Plan view (General Arrangement top view) of the tank arrangement as SVG. Click a tank to select it.
 
 import { deckOutline, tankBoxes } from '../scene/geometry.js';
 
@@ -11,42 +11,70 @@ const el = (name, attrs = {}) => {
 
 /** Tanks drawn on the plan: cargo, slop and ballast (consumables are listed below the plan). */
 const ON_PLAN = new Set(['cargo', 'ballast']);
+const ENGINE_BHD_X = -82.15;
+const FOREPEAK_BHD_X = 119.45;
 
 export function createPlan(svg, model, { onSelect }) {
   const { aft, fwd } = model.ends;
-  const pad = 4;
+  const padX = 8;
+  const padY = 6.5;
   const B2 = model.breadth / 2;
-  // Bow to the right; port at the top (viewed from above).
-  svg.setAttribute('viewBox', `${aft - pad} ${-B2 - pad} ${fwd - aft + 2 * pad} ${model.breadth + 2 * pad}`);
+  // Bow to the right (+X); port at the top (−Y viewed from above).
+  svg.setAttribute('viewBox', `${aft - padX} ${-B2 - padY} ${fwd - aft + 2 * padX} ${model.breadth + 2 * padY}`);
   svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   svg.innerHTML = '';
 
-  const outline = deckOutline(model);
+  const outline = deckOutline(model, 96);
   const pts = [
     ...outline.xs.map((x, i) => `${x.toFixed(2)},${(-outline.ys[i]).toFixed(2)}`),
     ...outline.xs.map((x, i) => `${x.toFixed(2)},${outline.ys[i].toFixed(2)}`).reverse(),
-  ];
-  svg.append(el('polygon', { points: pts.join(' '), class: 'plan-hull' }));
-  svg.append(el('line', { x1: aft, y1: 0, x2: fwd, y2: 0, class: 'plan-cl' }));
+  ].join(' ');
+
+  // Clip tanks cleanly to the curved hull silhouette (especially wing tanks, APT and FPT).
+  const defs = el('defs');
+  const clip = el('clipPath', { id: 'plan-hull-clip' });
+  clip.append(el('polygon', { points: pts }));
+  defs.append(clip);
+  svg.append(defs);
+
+  // Hull base silhouette
+  svg.append(el('polygon', { points: pts, class: 'plan-hull' }));
+
+  // Clipped interior layer: structural bulkheads, accommodation footprint hint, centerline and tanks
+  const interior = el('g', { 'clip-path': 'url(#plan-hull-clip)' });
+
+  // Engine-room & forepeak transverse bulkheads
+  interior.append(el('line', { x1: ENGINE_BHD_X, y1: -B2, x2: ENGINE_BHD_X, y2: B2, class: 'plan-bhd' }));
+  interior.append(el('line', { x1: FOREPEAK_BHD_X, y1: -B2, x2: FOREPEAK_BHD_X, y2: B2, class: 'plan-bhd' }));
+
+  // Display-only accommodation & funnel footprint over the engine room (helps orient stern vs bow)
+  interior.append(el('rect', { x: -124, y: -15, width: 25, height: 30, rx: 1.5, class: 'plan-house' }));
+  interior.append(el('rect', { x: -107, y: -22, width: 4.2, height: 44, rx: 0.8, class: 'plan-house-bridge' }));
+  interior.append(el('rect', { x: -129.5, y: -3.2, width: 5.5, height: 6.4, rx: 1.2, class: 'plan-funnel' }));
+
+  // Centreline
+  interior.append(el('line', { x1: aft, y1: 0, x2: fwd, y2: 0, class: 'plan-cl' }));
 
   const shapes = new Map();
   const tanks = model.tanks.filter((t) => ON_PLAN.has(t.group));
   for (const t of tanks) {
     const boxes = tankBoxes(model, t);
     const b = boxes[0];
+    const isCargo = t.group === 'cargo';
     const g = el('g', { class: `plan-tank plan-${t.group}`, tabindex: '0', role: 'button', 'data-id': t.id });
     const title = el('title');
     title.textContent = t.name;
     const x = b.x0;
     const w = b.x1 - b.x0;
-    // Plan view: y is the athwartships position; port (−) drawn at the top.
     const y = Math.min(b.y0, b.y1);
     const h = Math.abs(b.y1 - b.y0);
-    const frame = el('rect', { x, y, width: w, height: h, class: 'plan-tank-frame', rx: 0.6 });
-    const fill = el('rect', { x, y, width: 0, height: h, class: 'plan-tank-fill', rx: 0.6 });
-    const label = el('text', { x: x + w / 2, y: y + h / 2, class: 'plan-tank-label' });
+    const frame = el('rect', { x, y, width: w, height: h, class: 'plan-tank-frame', rx: 0.45 });
+    const fill = el('rect', { x, y, width: 0, height: h, class: 'plan-tank-fill', rx: 0.35 });
+    const levelLine = el('line', { x1: x, y1: y, x2: x, y2: y + h, class: 'plan-tank-edge', visibility: 'hidden' });
+    const labelCls = isCargo ? 'plan-tank-label plan-tank-label-cargo' : 'plan-tank-label plan-tank-label-wing';
+    const label = el('text', { x: x + w / 2, y: y + h / 2, class: labelCls });
     label.textContent = shortName(t);
-    g.append(title, frame, fill, label);
+    g.append(title, frame, fill, levelLine, label);
     const select = () => onSelect?.(t.id);
     g.addEventListener('click', select);
     g.addEventListener('keydown', (e) => {
@@ -55,15 +83,41 @@ export function createPlan(svg, model, { onSelect }) {
         select();
       }
     });
-    svg.append(g);
-    shapes.set(t.id, { g, fill, x, w, label });
+    interior.append(g);
+    shapes.set(t.id, { g, fill, levelLine, x, w, label });
   }
+  svg.append(interior);
+
+  // Crisp outer hull contour on top of clipped tanks
+  svg.append(el('polygon', { points: pts, class: 'plan-hull-stroke' }));
+
+  // Subtle GA orientation markers (port top, starboard bottom, stern left, bow right)
+  const mark = (txt, x, y, anchor = 'middle') => {
+    const m = el('text', { x, y, class: 'plan-mark', 'text-anchor': anchor });
+    m.textContent = txt;
+    return m;
+  };
+  svg.append(
+    mark('PORT', 0, -B2 - 2.6),
+    mark('STBD', 0, B2 + 4.4),
+    mark('AFT', aft + 2, -B2 - 2.6, 'start'),
+    mark('FWD', fwd - 2, -B2 - 2.6, 'end'),
+  );
 
   function update(fillOf, selected) {
     for (const [id, s] of shapes) {
       const f = Math.max(0, Math.min(100, fillOf(id)));
-      s.fill.setAttribute('width', ((f / 100) * s.w).toFixed(2));
+      const fw = (f / 100) * s.w;
+      s.fill.setAttribute('width', fw.toFixed(2));
+      const slack = f > 2 && f < 96;
+      s.levelLine.setAttribute('visibility', slack ? 'visible' : 'hidden');
+      if (slack) {
+        const lx = (s.x + fw).toFixed(2);
+        s.levelLine.setAttribute('x1', lx);
+        s.levelLine.setAttribute('x2', lx);
+      }
       s.g.classList.toggle('selected', id === selected);
+      s.g.classList.toggle('has-fill', f > 0.5);
       s.g.dataset.fill = f.toFixed(0);
       s.g.setAttribute('aria-label', `${model.tankById.get(id).name}, ${f.toFixed(0)} % full`);
     }
