@@ -117,6 +117,7 @@ export function createPlan(svg, model, { onSelect }) {
         s.levelLine.setAttribute('x2', lx);
       }
       s.g.classList.toggle('selected', id === selected);
+      s.g.setAttribute('aria-pressed', String(id === selected));
       s.g.classList.toggle('has-fill', f > 0.5);
       s.g.dataset.fill = f.toFixed(0);
       s.g.setAttribute('aria-label', `${model.tankById.get(id).name}, ${f.toFixed(0)} % full`);

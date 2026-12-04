@@ -133,6 +133,16 @@ await step('chart tabs and the check-point table', async () => {
   assert(await page.locator('#points-table tbody tr').count() === 15, '15 check frames');
   await page.click('[data-limits="port"]');
   assert(await page.locator('#points-table caption:has-text("harbour")').count() === 1, 'harbour limits');
+  // A wave case is judged at sea: the harbour radio is disabled and unchecked, and comes back in still water.
+  await page.click('[data-wave="sag"]');
+  await page.waitForTimeout(300);
+  const lim = () => page.evaluate(() => [...document.querySelectorAll('[data-limits]')].map((b) => `${b.dataset.limits}:${b.getAttribute('aria-checked')}:${b.disabled}`).join(' '));
+  assert((await lim()) === 'sea:true:false port:false:true', `limits in wave mode: ${await lim()}`);
+  assert(await page.locator('#wave-height').isEnabled(), 'wave sliders enabled on a wave');
+  await page.click('[data-wave="still"]');
+  await page.waitForTimeout(300);
+  assert((await lim()) === 'sea:false:false port:true:false', `limits back in still water: ${await lim()}`);
+  assert(await page.locator('#wave-height').isDisabled(), 'wave sliders disabled in still water');
   await page.click('[data-limits="sea"]');
   await page.click('[data-chart="strength"]');
 });

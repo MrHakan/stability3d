@@ -54,6 +54,347 @@ const CARGO_AFT = -82.15;
 const CARGO_FWD = 119.45;
 const DECK_MARGIN = 3.0; // m, display-only outer deck band over wing tanks
 
+const NO_ALLOW_COLOR = new THREE.Color(0x5b6474);
+const ALLOW_KEYS = ['bmSea', 'bmPort', 'sfSea', 'sfPort'];
+const TANK_CLEARANCE = 0.45; // m inward from outer shell for tank wireframe/shell
+const LIQUID_CLEARANCE = 0.55; // m inward from outer shell for tank liquid
+const TANK_Z_MARGIN = 0.15; // m inward from keel and deck
+const TANK_Z_STOPS = [1.0, 2.0, 3.0, 5.2, 7.6, 10.2, 12.8, 16.0, 20.0];
+const LIQUID_T = [0, 0.15, 0.35, 0.6, 0.85, 1.0];
+
+/** Build per-metric allowable lookup arrays once when the engine result changes. */
+function buildAllowCache(points) {
+  const cache = {};
+  for (const key of ALLOW_KEYS) {
+    const pts = points
+      .filter((p) => p.allow && p.allow[key] != null && Number.isFinite(p.allow[key][0]) && Number.isFinite(p.allow[key][1]))
+      .sort((a, b) => a.x - b.x);
+    if (pts.length === 0) {
+      cache[key] = null;
+      continue;
+    }
+    cache[key] = {
+      xs: pts.map((p) => p.x),
+      pos: pts.map((p) => Math.abs(p.allow[key][0])),
+      neg: pts.map((p) => Math.abs(p.allow[key][1])),
+    };
+  }
+  return cache;
+}
+
+/** Interpolate allowable only within [first, last] supported check frame; null outside. */
+function allowAt(entry, x, positive) {
+  if (!entry) return null;
+  const { xs } = entry;
+  if (x < xs[0] || x > xs[xs.length - 1]) return null;
+  const ys = positive ? entry.pos : entry.neg;
+  const val = xs.length === 1 ? ys[0] : lerp(xs, ys, x);
+  return Number.isFinite(val) && val > 0 ? val : null;
+}
+
+/** Pre-allocate a closed 6-face lofted mesh (nx longitudinal stations × nz vertical levels). */
+function createLoftedMeshBuffers(nx, nz) {
+  const totalVerts = 2 * nx * nz + 4 * nx + 4 * nz;
+  const pos = new Float32Array(totalVerts * 3);
+  const baseY = new Float32Array(totalVerts);
+  const idx = [];
+
+  const oStbd = 0;
+  const oPort = nx * nz;
+  const oTop = 2 * nx * nz;
+  const oBot = oTop + 2 * nx;
+  const oFwd = oBot + 2 * nx;
+  const oAft = oFwd + 2 * nz;
+
+  // Starboard (+Z) & Port (−Z) side faces
+  for (let ix = 0; ix < nx - 1; ix += 1) {
+    for (let iz = 0; iz < nz - 1; iz += 1) {
+      const sa = oStbd + ix * nz + iz;
+      const sb = oStbd + (ix + 1) * nz + iz;
+      const sc = sa + 1;
+      const sd = sb + 1;
+      idx.push(sa, sb, sc, sb, sd, sc);
+
+      const pa = oPort + ix * nz + iz;
+      const pb = oPort + (ix + 1) * nz + iz;
+      const pc = pa + 1;
+      const pd = pb + 1;
+      idx.push(pa, pc, pb, pb, pc, pd);
+    }
+  }
+  // Top (+Y) & Bottom (−Y) faces
+  for (let ix = 0; ix < nx - 1; ix += 1) {
+    const tp0 = oTop + ix * 2;
+    const ts0 = tp0 + 1;
+    const tp1 = tp0 + 2;
+    const ts1 = tp0 + 3;
+    idx.push(tp0, ts0, tp1, ts0, ts1, tp1);
+
+    const bp0 = oBot + ix * 2;
+    const bs0 = bp0 + 1;
+    const bp1 = bp0 + 2;
+    const bs1 = bp0 + 3;
+    idx.push(bp0, bp1, bs0, bs0, bp1, bs1);
+  }
+  // Forward (+X) & Aft (−X) end caps
+  for (let iz = 0; iz < nz - 1; iz += 1) {
+    const fp0 = oFwd + iz * 2;
+    const fs0 = fp0 + 1;
+    const fp1 = fp0 + 2;
+    const fs1 = fp0 + 3;
+    idx.push(fp0, fp1, fs0, fp1, fs1, fs0);
+
+    const ap0 = oAft + iz * 2;
+    const as0 = ap0 + 1;
+    const ap1 = ap0 + 2;
+    const as1 = ap0 + 3;
+    idx.push(ap0, as0, ap1, ap1, as0, as1);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  return { geo, pos, baseY };
+}
+
+/** Populate vertex coordinates and undeflected heights of a lofted tank mesh. */
+function fillLoftedPositions(pos, baseY, xs, zs, yPort, yStbd) {
+  const nx = xs.length;
+  const nz = zs.length;
+  let v = 0;
+  const put = (x, z, y) => {
+    const k = v * 3;
+    pos[k] = x;
+    pos[k + 1] = z;
+    pos[k + 2] = y;
+    baseY[v] = z;
+    v += 1;
+  };
+  for (let ix = 0; ix < nx; ix += 1) {
+    for (let iz = 0; iz < nz; iz += 1) put(xs[ix], zs[iz], yStbd[ix * nz + iz]);
+  }
+  for (let ix = 0; ix < nx; ix += 1) {
+    for (let iz = 0; iz < nz; iz += 1) put(xs[ix], zs[iz], yPort[ix * nz + iz]);
+  }
+  const zTop = zs[nz - 1];
+  for (let ix = 0; ix < nx; ix += 1) {
+    put(xs[ix], zTop, yPort[ix * nz + (nz - 1)]);
+    put(xs[ix], zTop, yStbd[ix * nz + (nz - 1)]);
+  }
+  const zBot = zs[0];
+  for (let ix = 0; ix < nx; ix += 1) {
+    put(xs[ix], zBot, yPort[ix * nz]);
+    put(xs[ix], zBot, yStbd[ix * nz]);
+  }
+  const xFwd = xs[nx - 1];
+  const fwdBase = (nx - 1) * nz;
+  for (let iz = 0; iz < nz; iz += 1) {
+    put(xFwd, zs[iz], yPort[fwdBase + iz]);
+    put(xFwd, zs[iz], yStbd[fwdBase + iz]);
+  }
+  const xAft = xs[0];
+  for (let iz = 0; iz < nz; iz += 1) {
+    put(xAft, zs[iz], yPort[iz]);
+    put(xAft, zs[iz], yStbd[iz]);
+  }
+}
+
+/** Build LineSegments wireframe outline for a clipped lofted tank box. */
+function buildLoftedEdges(xs, zs, yPort, yStbd) {
+  const nx = xs.length;
+  const nz = zs.length;
+  const segCount = 4 * (nx - 1) + 2 * (2 * (nz - 1) + 2);
+  const pos = new Float32Array(segCount * 6);
+  const baseY = new Float32Array(segCount * 2);
+  let v = 0;
+  const seg = (x0, z0, y0, x1, z1, y1) => {
+    let k = v * 3;
+    pos[k] = x0;
+    pos[k + 1] = z0;
+    pos[k + 2] = y0;
+    baseY[v] = z0;
+    v += 1;
+    k = v * 3;
+    pos[k] = x1;
+    pos[k + 1] = z1;
+    pos[k + 2] = y1;
+    baseY[v] = z1;
+    v += 1;
+  };
+  const zBot = zs[0];
+  const zTop = zs[nz - 1];
+  for (let ix = 0; ix < nx - 1; ix += 1) {
+    const a = ix * nz;
+    const b = (ix + 1) * nz;
+    seg(xs[ix], zBot, yPort[a], xs[ix + 1], zBot, yPort[b]);
+    seg(xs[ix], zBot, yStbd[a], xs[ix + 1], zBot, yStbd[b]);
+    seg(xs[ix], zTop, yPort[a + nz - 1], xs[ix + 1], zTop, yPort[b + nz - 1]);
+    seg(xs[ix], zTop, yStbd[a + nz - 1], xs[ix + 1], zTop, yStbd[b + nz - 1]);
+  }
+  for (const ix of [0, nx - 1]) {
+    const x = xs[ix];
+    const base = ix * nz;
+    for (let iz = 0; iz < nz - 1; iz += 1) {
+      seg(x, zs[iz], yPort[base + iz], x, zs[iz + 1], yPort[base + iz + 1]);
+      seg(x, zs[iz], yStbd[base + iz], x, zs[iz + 1], yStbd[base + iz + 1]);
+    }
+    seg(x, zBot, yPort[base], x, zBot, yStbd[base]);
+    seg(x, zTop, yPort[base + nz - 1], x, zTop, yStbd[base + nz - 1]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return { geo, pos, baseY };
+}
+
+/** Displace each vertex vertically by the hull deflection at its own x coordinate. */
+function bendBuffer(pos, baseY, dzAt) {
+  const n = baseY.length;
+  for (let v = 0; v < n; v += 1) {
+    const k = v * 3;
+    pos[k + 1] = baseY[v] + dzAt(pos[k]);
+  }
+}
+
+/**
+ * Build a hull-clipped, per-vertex-bendable tank box (shell highlight, wireframe edges, liquid mesh)
+ * using the same Bonjean section data as the outer hull.
+ */
+function buildTankPart(sec, model, b, shellMat, edgeMat, liquidMat) {
+  const D = model.depth;
+  const z0 = b.z0 < D - 0.3 ? Math.max(TANK_Z_MARGIN, b.z0) : b.z0;
+  const z1 = b.z1 > TANK_Z_MARGIN + 0.3 ? Math.min(D - TANK_Z_MARGIN, b.z1) : b.z1;
+  if (!(z1 > z0 + 0.05)) return null;
+
+  const rx0 = Math.max(model.ends.aft + 0.5, b.x0);
+  const rx1 = Math.min(model.ends.fwd - 0.5, b.x1);
+  if (!(rx1 > rx0 + 0.1)) return null;
+
+  const hbAtZ = (curve, z) => lerp(sec.zs, curve, Math.max(0, Math.min(D, z)));
+  const testZs = [z0, z1];
+  for (let j = 0; j < sec.zs.length; j += 1) {
+    const z = sec.zs[j];
+    if (z > z0 && z < z1) testZs.push(z);
+  }
+  const hasWidthAt = (x) => {
+    const curve = sectionAt(sec, model, x);
+    for (let j = 0; j < testZs.length; j += 1) {
+      const hb = Math.max(0, hbAtZ(curve, testZs[j]) - TANK_CLEARANCE);
+      const lo = Math.max(-hb, Math.min(hb, b.y0));
+      const hi = Math.max(-hb, Math.min(hb, b.y1));
+      if (hi - lo > 0.08) return true;
+    }
+    return false;
+  };
+
+  const samples = Math.max(12, Math.min(40, Math.ceil((rx1 - rx0) / 1.5)));
+  let firstOk = -1;
+  let lastOk = -1;
+  for (let s = 0; s <= samples; s += 1) {
+    const x = rx0 + ((rx1 - rx0) * s) / samples;
+    if (hasWidthAt(x)) {
+      if (firstOk < 0) firstOk = s;
+      lastOk = s;
+    }
+  }
+  if (firstOk < 0) return null;
+
+  let cx0 = rx0;
+  if (firstOk > 0) {
+    let a = rx0 + ((rx1 - rx0) * (firstOk - 1)) / samples;
+    let c = rx0 + ((rx1 - rx0) * firstOk) / samples;
+    for (let it = 0; it < 6; it += 1) {
+      const mid = 0.5 * (a + c);
+      if (hasWidthAt(mid)) c = mid;
+      else a = mid;
+    }
+    cx0 = c;
+  }
+  let cx1 = rx1;
+  if (lastOk < samples) {
+    let a = rx0 + ((rx1 - rx0) * lastOk) / samples;
+    let c = rx0 + ((rx1 - rx0) * (lastOk + 1)) / samples;
+    for (let it = 0; it < 6; it += 1) {
+      const mid = 0.5 * (a + c);
+      if (hasWidthAt(mid)) a = mid;
+      else c = mid;
+    }
+    cx1 = a;
+  }
+  if (!(cx1 > cx0 + 0.1)) return null;
+
+  const segX = Math.max(2, Math.min(16, Math.ceil((cx1 - cx0) / 3.5)));
+  const nx = segX + 1;
+  const xs = Array.from({ length: nx }, (_, i) => cx0 + ((cx1 - cx0) * i) / segX);
+  const secCurves = xs.map((x) => sectionAt(sec, model, x));
+
+  const shellZs = [z0];
+  for (const z of TANK_Z_STOPS) {
+    if (z > shellZs[shellZs.length - 1] + 0.35 && z < z1 - 0.35) shellZs.push(z);
+  }
+  shellZs.push(z1);
+  const nzShell = shellZs.length;
+  const yPort = new Float32Array(nx * nzShell);
+  const yStbd = new Float32Array(nx * nzShell);
+  for (let ix = 0; ix < nx; ix += 1) {
+    const curve = secCurves[ix];
+    for (let iz = 0; iz < nzShell; iz += 1) {
+      const hb = Math.max(0, hbAtZ(curve, shellZs[iz]) - TANK_CLEARANCE);
+      yPort[ix * nzShell + iz] = Math.max(-hb, Math.min(hb, b.y0));
+      yStbd[ix * nzShell + iz] = Math.max(-hb, Math.min(hb, b.y1));
+    }
+  }
+
+  const shellBuf = createLoftedMeshBuffers(nx, nzShell);
+  fillLoftedPositions(shellBuf.pos, shellBuf.baseY, xs, shellZs, yPort, yStbd);
+  const shell = new THREE.Mesh(shellBuf.geo, shellMat);
+  shell.visible = false;
+  shell.renderOrder = 2;
+  shell.frustumCulled = false;
+
+  const edgesBuf = buildLoftedEdges(xs, shellZs, yPort, yStbd);
+  const edges = new THREE.LineSegments(edgesBuf.geo, edgeMat);
+  edges.renderOrder = 2;
+  edges.frustumCulled = false;
+
+  const xInset = Math.min(0.1, (cx1 - cx0) * 0.1);
+  const lx0 = cx0 + xInset;
+  const lx1 = cx1 - xInset;
+  const lxs = Array.from({ length: nx }, (_, i) => lx0 + ((lx1 - lx0) * i) / segX);
+  const lSecCurves = lxs.map((x) => sectionAt(sec, model, x));
+  const nzLiq = LIQUID_T.length;
+  const liqBuf = createLoftedMeshBuffers(nx, nzLiq);
+  const liquid = new THREE.Mesh(liqBuf.geo, liquidMat);
+  liquid.visible = false;
+  liquid.frustumCulled = false;
+
+  return {
+    box: b,
+    z0,
+    z1,
+    y0: b.y0,
+    y1: b.y1,
+    nx,
+    lxs,
+    lSecCurves,
+    nzLiq,
+    liqZs: new Float64Array(nzLiq),
+    liqYPort: new Float32Array(nx * nzLiq),
+    liqYStbd: new Float32Array(nx * nzLiq),
+    shell,
+    shellGeo: shellBuf.geo,
+    shellPos: shellBuf.pos,
+    shellBaseY: shellBuf.baseY,
+    edges,
+    edgesGeo: edgesBuf.geo,
+    edgesPos: edgesBuf.pos,
+    edgesBaseY: edgesBuf.baseY,
+    liquid,
+    liqGeo: liqBuf.geo,
+    liqPos: liqBuf.pos,
+    liqBaseY: liqBuf.baseY,
+  };
+}
+
 const smoothstep = (e0, e1, x) => {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
@@ -337,8 +678,8 @@ function buildSkyDome(horizonColor, sunDir) {
   return mesh;
 }
 
-/** Build single-plane shader ocean with precomputed trochoidal profile, fresnel, ripples and waterline halo. */
-function buildWater(model, horizonColor, sunDir) {
+/** Build single-plane shader ocean with precomputed trochoidal profile, fresnel and distance-faded fine ripples. */
+function buildWater(horizonColor, sunDir) {
   const WX = 1700;
   const WZ = 1100;
   const segX = 180;
@@ -369,8 +710,6 @@ function buildWater(model, horizonColor, sunDir) {
     uCrestCol: { value: new THREE.Color(0x227494) },
     uFoamCol: { value: new THREE.Color(0x8ec8dd) },
     uSpecCol: { value: new THREE.Color(0xc4e5f7) },
-    uHullHalfLen: { value: (model.ends.fwd - model.ends.aft) * 0.5 },
-    uHullHalfBeam: { value: model.breadth * 0.5 },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -381,22 +720,15 @@ function buildWater(model, horizonColor, sunDir) {
     vertexShader: `
       attribute float aWaveY;
       attribute float aWaveSlope;
-      uniform float uTime;
-      uniform float uHasWave;
       varying vec3 vWorldPos;
       varying vec3 vNormal;
       varying float vWaveY;
       void main() {
         vec3 p = position;
-        float amp = mix(0.20, 0.28, uHasWave);
-        float p1 = p.x * 0.048 + p.z * 0.022 + uTime * 0.9;
-        float p2 = p.x * -0.026 + p.z * 0.062 - uTime * 0.65;
-        float ripple = amp * (0.62 * sin(p1) + 0.38 * cos(p2));
-        float dRdx = amp * (0.62 * 0.048 * cos(p1) - 0.38 * -0.026 * sin(p2));
-        float dRdz = amp * (0.62 * 0.022 * cos(p1) - 0.38 * 0.062 * sin(p2));
-        p.y = aWaveY + ripple;
+        // Surface height strictly follows the engine trochoidal wave (no decorative displacement).
+        p.y = aWaveY;
         vWaveY = aWaveY;
-        vNormal = normalize(vec3(-(aWaveSlope + dRdx), 1.0, -dRdz));
+        vNormal = normalize(vec3(-aWaveSlope, 1.0, 0.0));
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorldPos = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -413,19 +745,21 @@ function buildWater(model, horizonColor, sunDir) {
       uniform vec3 uCrestCol;
       uniform vec3 uFoamCol;
       uniform vec3 uSpecCol;
-      uniform float uHullHalfLen;
-      uniform float uHullHalfBeam;
       varying vec3 vWorldPos;
       varying vec3 vNormal;
       varying float vWaveY;
 
       void main() {
-        vec3 V = normalize(cameraPosition - vWorldPos);
-        // Fine animated surface texture so still water and wave slopes read clearly.
-        float f1 = sin(vWorldPos.x * 0.16 + vWorldPos.z * 0.09 + uTime * 1.15);
-        float f2 = cos(vWorldPos.x * -0.11 + vWorldPos.z * 0.19 - uTime * 0.85);
-        float f3 = sin(vWorldPos.x * 0.31 - vWorldPos.z * 0.27 + uTime * 1.6);
-        vec3 N = normalize(vNormal + vec3((f1 * 0.032 + f3 * 0.016), 0.0, (f2 * 0.032 - f3 * 0.016)));
+        vec3 toCam = cameraPosition - vWorldPos;
+        float camDist = length(toCam);
+        vec3 V = toCam / max(camDist, 0.001);
+
+        // Subtle fine ripple normal perturbation, faded out with camera distance to avoid banding.
+        float rippleFade = 1.0 - smoothstep(140.0, 480.0, camDist);
+        float f1 = sin(vWorldPos.x * 0.14 + vWorldPos.z * 0.11 + uTime * 0.95);
+        float f2 = cos(vWorldPos.x * -0.10 + vWorldPos.z * 0.17 - uTime * 0.72);
+        float f3 = sin(vWorldPos.x * 0.23 - vWorldPos.z * 0.21 + uTime * 1.25);
+        vec3 N = normalize(vNormal + vec3((f1 * 0.016 + f3 * 0.008) * rippleFade, 0.0, (f2 * 0.016 - f3 * 0.008) * rippleFade));
 
         // Depth & crest/trough tinting: makes the trochoidal crest and trough easy to read.
         float hScale = max(3.5, uWaveHeight * 0.55);
@@ -438,23 +772,18 @@ function buildWater(model, horizonColor, sunDir) {
         vec3 col = baseCol * (0.65 + 0.65 * ndl);
 
         // Subtle crest ridge sheen in wave modes.
-        float crestFoam = smoothstep(0.76, 1.0, crestT) * uHasWave * (0.14 + 0.06 * f3);
+        float crestFoam = smoothstep(0.76, 1.0, crestT) * uHasWave * (0.12 + 0.04 * f3 * rippleFade);
         col = mix(col, uFoamCol, crestFoam);
 
         // Fresnel sky reflection.
         float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.4);
         col = mix(col, uHorizon * 1.45, fresnel * 0.62);
 
-        // Sun specular glint.
+        // Restrained sun specular sheen so hull heat colours remain clearly readable.
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.48 + pow(max(dot(N, H), 0.0), 14.0) * 0.12;
+        float ndh = max(dot(N, H), 0.0);
+        float spec = pow(ndh, 72.0) * 0.14 + pow(ndh, 16.0) * 0.035;
         col += uSpecCol * spec;
-
-        // Faint waterline foam meniscus following the tanker hull footprint.
-        vec2 q = abs(vWorldPos.xz) - vec2(uHullHalfLen - 18.0, uHullHalfBeam - 18.0);
-        float hullDist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 18.0;
-        float wlLine = exp(-abs(hullDist) * 0.55) * smoothstep(-2.5, 1.8, hullDist);
-        col = mix(col, uFoamCol, wlLine * 0.30);
 
         // Smooth radial horizon fog so the ocean never ends in a hard rectangle.
         float dist = length(vWorldPos.xz);
@@ -734,8 +1063,6 @@ export function createScene(canvas, model) {
   const shellSelectedMat = new THREE.MeshBasicMaterial({ color: 0x62cfe9, transparent: true, opacity: 0.22, depthWrite: false });
   const edgeMat = new THREE.LineBasicMaterial({ color: 0x9fb3c8, transparent: true, opacity: 0.14 });
   const edgeSelectedMat = new THREE.LineBasicMaterial({ color: 0x62cfe9, transparent: true, opacity: 0.95 });
-  const unitBox = new THREE.BoxGeometry(1, 1, 1);
-  const unitEdges = new THREE.EdgesGeometry(unitBox);
 
   for (const t of model.tanks) {
     const boxes = tankBoxes(model, t);
@@ -744,22 +1071,14 @@ export function createScene(canvas, model) {
       roughness: 0.36,
       metalness: 0.06,
     });
-    const parts = boxes.map((b) => {
-      const shell = new THREE.Mesh(unitBox, shellSelectedMat);
-      shell.scale.set(b.x1 - b.x0, b.z1 - b.z0, b.y1 - b.y0);
-      shell.position.set((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, (b.y0 + b.y1) / 2);
-      shell.visible = false;
-      shell.renderOrder = 2;
-      const edges = new THREE.LineSegments(unitEdges, edgeMat);
-      edges.scale.copy(shell.scale);
-      edges.position.copy(shell.position);
-      edges.renderOrder = 2;
-      const liquid = new THREE.Mesh(unitBox, liquidMat);
-      liquid.visible = false;
-      tankGroup.add(shell, edges, liquid);
-      return { box: b, shell, edges, liquid };
-    });
-    tankViews.push({ tank: t, boxes, parts, liquidMat, xc: (t.xAft + t.xFwd) / 2 });
+    const parts = [];
+    for (const b of boxes) {
+      const part = buildTankPart(sec, model, b, shellSelectedMat, edgeMat, liquidMat);
+      if (!part) continue;
+      tankGroup.add(part.shell, part.edges, part.liquid);
+      parts.push(part);
+    }
+    tankViews.push({ tank: t, boxes, parts, liquidMat });
   }
 
   // Ship group: pivot at the midship waterline; contents offset down by the draft.
@@ -782,23 +1101,37 @@ export function createScene(canvas, model) {
   scene.add(pivot);
 
   // ── Water ──────────────────────────────────────────────────────────────
-  const waterObj = buildWater(model, horizonColor, sunDir);
+  const waterObj = buildWater(horizonColor, sunDir);
   scene.add(waterObj.mesh);
 
   // ── State and updates ──────────────────────────────────────────────────
+  const sceneState = { capsized: false };
   let last = null;
+  let lastFiniteList = 0;
+  let allowCache = null;
+  let cachedDeflection = null;
   let view = { exaggeration: 25, heat: 'bm', limits: 'sea', wave: 'still', xray: true, selectedTank: null };
   let dirty = true;
   const tmpHeat = new THREE.Color();
   const tmpCol = new THREE.Color();
+  const capsizeEmissive = new THREE.Color();
+  const ap = model.stations[0].x;
+  const fp = model.stations[model.stations.length - 1].x;
 
-  function allowAt(points, key, x, positive) {
-    const pts = points.filter((p) => p.allow[key]);
-    const xs = pts.map((p) => p.x);
-    const ys = pts.map((p) => Math.abs(p.allow[key][positive ? 0 : 1]));
-    if (x <= xs[0]) return ys[0];
-    if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
-    return lerp(xs, ys, x);
+  function applyCapsizeTint(now) {
+    if (!sceneState.capsized) {
+      hullOpaqueMat.emissive.setHex(0x000000);
+      hullCutawayMat.emissive.setHex(0x000000);
+      deckOpaqueMat.emissive.setHex(0x000000);
+      deckCutMat.emissive.setHex(0x000000);
+      return;
+    }
+    const pulse = reducedMotion ? 0.55 : 0.3 + 0.35 * (0.5 + 0.5 * Math.sin((now / 1000) * 2.2));
+    capsizeEmissive.setRGB(0.7 * pulse, 0.04 * pulse, 0.04 * pulse);
+    hullOpaqueMat.emissive.copy(capsizeEmissive);
+    hullCutawayMat.emissive.copy(capsizeEmissive);
+    deckOpaqueMat.emissive.copy(capsizeEmissive);
+    deckCutMat.emissive.copy(capsizeEmissive);
   }
 
   function applyXrayMode() {
@@ -831,41 +1164,30 @@ export function createScene(canvas, model) {
     }
   }
 
-  function applyHull() {
-    if (!last) return;
-    const res = last;
-    const src = res.wave ?? res.strength;
+  function applyHullColors() {
+    if (!last || !allowCache) return;
+    const src = last.wave ?? last.strength;
     const xs = src.x;
     const xLo = xs[0];
     const xHi = xs[xs.length - 1];
-    const ap = model.stations[0].x;
-    const fp = model.stations[model.stations.length - 1].x;
-    const w = deflection(xs, src.bm, ap, fp);
-    const exag = view.exaggeration;
     const port = view.limits === 'port';
     const metric = view.heat;
     const isHeat = metric !== 'none';
     const key = metric === 'sf' ? (port ? 'sfPort' : 'sfSea') : port ? 'bmPort' : 'bmSea';
     const curve = metric === 'sf' ? src.sf : src.bm;
-
-    const dzAt = (x) => lerp(xs, w, Math.max(xLo, Math.min(xHi, x))) * exag;
-    const slopeAt = (x) => {
-      const dx = 4;
-      return Math.atan((dzAt(x + dx) - dzAt(x - dx)) / (2 * dx));
-    };
+    const allowEntry = allowCache[key];
 
     for (let i = 0; i < NX; i += 1) {
       const x = hullXs[i];
-      const dz = dzAt(x);
       if (isHeat) {
         const v = lerp(xs, curve, Math.max(xLo, Math.min(xHi, x)));
-        const allow = allowAt(src.points, key, x, v >= 0);
-        heatColor(allow > 0 ? Math.abs(v) / allow : 0, tmpHeat);
+        const allow = allowAt(allowEntry, x, v >= 0);
+        if (allow == null) tmpHeat.copy(NO_ALLOW_COLOR);
+        else heatColor(Math.abs(v) / allow, tmpHeat);
       }
       for (let j = 0; j < ring; j += 1) {
         const k = (i * ring + j) * 3;
         const z = base[k + 1];
-        positions[k + 1] = z + dz;
         if (z <= 15.56) {
           // Antifouling red below design waterline; light hint of heat map when active.
           tmpCol.copy(PAINT.antifouling);
@@ -875,7 +1197,7 @@ export function createScene(canvas, model) {
           tmpCol.copy(PAINT.boottop);
           if (isHeat) tmpCol.lerp(tmpHeat, 0.35);
         } else if (isHeat) {
-          // Topsides & sheer strake carry the vivid stress heat map.
+          // Topsides & sheer strake carry the vivid stress heat map (or neutral grey outside check frames).
           tmpCol.copy(tmpHeat);
         } else {
           tmpCol.copy(PAINT.topsides);
@@ -888,7 +1210,6 @@ export function createScene(canvas, model) {
       // Deck vertices (outer margins carry the heat band; inner deck stays muted maritime green).
       for (let m = 0; m < 4; m += 1) {
         const o = (i * 4 + m) * 3;
-        deckPos[o + 1] = deckBase[o + 1] + dz;
         const isOuter = m === 0 || m === 3;
         if (isHeat && isOuter) {
           tmpCol.copy(tmpHeat);
@@ -903,24 +1224,54 @@ export function createScene(canvas, model) {
       }
     }
 
+    // Match transom cap vertex colours to station 0.
+    for (let j = 0; j < ring; j += 1) {
+      const k = j * 3;
+      transomCol[k] = colors[k];
+      transomCol[k + 1] = colors[k + 1];
+      transomCol[k + 2] = colors[k + 2];
+    }
+    transomGeo.attributes.color.needsUpdate = true;
+    colAttr.needsUpdate = true;
+    deckColAttr.needsUpdate = true;
+  }
+
+  function applyHullDeflection() {
+    if (!last || !cachedDeflection) return;
+    const { xs, w } = cachedDeflection;
+    const xLo = xs[0];
+    const xHi = xs[xs.length - 1];
+    const exag = view.exaggeration;
+
+    const dzAt = (x) => lerp(xs, w, Math.max(xLo, Math.min(xHi, x))) * exag;
+    const slopeAt = (x) => {
+      const dx = 4;
+      return Math.atan((dzAt(x + dx) - dzAt(x - dx)) / (2 * dx));
+    };
+
+    for (let i = 0; i < NX; i += 1) {
+      const dz = dzAt(hullXs[i]);
+      for (let j = 0; j < ring; j += 1) {
+        const k = (i * ring + j) * 3;
+        positions[k + 1] = base[k + 1] + dz;
+      }
+      for (let m = 0; m < 4; m += 1) {
+        const o = (i * 4 + m) * 3;
+        deckPos[o + 1] = deckBase[o + 1] + dz;
+      }
+    }
+
     // Update transom cap to match station 0.
     const dz0 = dzAt(hullXs[0]);
     for (let j = 0; j < ring; j += 1) {
       const k = j * 3;
       transomPos[k + 1] = transomBase[k + 1] + dz0;
-      transomCol[k] = colors[k];
-      transomCol[k + 1] = colors[k + 1];
-      transomCol[k + 2] = colors[k + 2];
     }
     transomGeo.attributes.position.needsUpdate = true;
-    transomGeo.attributes.color.needsUpdate = true;
 
     posAttr.needsUpdate = true;
-    colAttr.needsUpdate = true;
     normalGeo.computeVertexNormals();
-
     deckPosAttr.needsUpdate = true;
-    deckColAttr.needsUpdate = true;
 
     // Bend central pipe rack smoothly with the hull girder.
     const prN = pipeRack.xs.length;
@@ -943,13 +1294,18 @@ export function createScene(canvas, model) {
     superParts.foreGroup.rotation.z = slopeAt(superParts.forePivotX);
     superParts.sternAppendages.position.y = dzAt(superParts.sternPivotX);
 
-    // Tanks follow the deflection at their centre.
+    // Bend every tank box (shell, wireframe edges and visible liquid) per-vertex with the hull deflection.
     for (const tv of tankViews) {
-      const dz = dzAt(tv.xc);
       for (const p of tv.parts) {
-        p.shell.position.y = (p.box.z0 + p.box.z1) / 2 + dz;
-        p.edges.position.y = p.shell.position.y;
-        if (p.liquid.visible) p.liquid.position.y = p.liquidMid + dz;
+        bendBuffer(p.shellPos, p.shellBaseY, dzAt);
+        p.shellGeo.attributes.position.needsUpdate = true;
+        bendBuffer(p.edgesPos, p.edgesBaseY, dzAt);
+        p.edgesGeo.attributes.position.needsUpdate = true;
+        if (p.liquid.visible) {
+          bendBuffer(p.liqPos, p.liqBaseY, dzAt);
+          p.liqGeo.attributes.position.needsUpdate = true;
+          p.liqGeo.computeVertexNormals();
+        }
       }
     }
   }
@@ -960,16 +1316,27 @@ export function createScene(canvas, model) {
       const s = states.get(tv.tank.id);
       const level = liquidLevel(tv.tank, s, tv.boxes);
       for (const p of tv.parts) {
-        const b = p.box;
-        if (level == null || level <= b.z0) {
+        if (level == null || level <= p.z0 + 0.02) {
           p.liquid.visible = false;
           continue;
         }
-        const top = Math.min(level, b.z1);
+        const top = Math.min(level, p.z1);
+        const spanZ = top - p.z0;
+        for (let iz = 0; iz < p.nzLiq; iz += 1) p.liqZs[iz] = p.z0 + LIQUID_T[iz] * spanZ;
+        const yInset = Math.min(0.1, (p.y1 - p.y0) * 0.1);
+        const ly0 = p.y0 + yInset;
+        const ly1 = p.y1 - yInset;
+        for (let ix = 0; ix < p.nx; ix += 1) {
+          const curve = p.lSecCurves[ix];
+          for (let iz = 0; iz < p.nzLiq; iz += 1) {
+            const z = Math.max(0, Math.min(D, p.liqZs[iz]));
+            const hb = Math.max(0, lerp(sec.zs, curve, z) - LIQUID_CLEARANCE);
+            p.liqYPort[ix * p.nzLiq + iz] = Math.max(-hb, Math.min(hb, ly0));
+            p.liqYStbd[ix * p.nzLiq + iz] = Math.max(-hb, Math.min(hb, ly1));
+          }
+        }
+        fillLoftedPositions(p.liqPos, p.liqBaseY, p.lxs, p.liqZs, p.liqYPort, p.liqYStbd);
         p.liquid.visible = true;
-        p.liquid.scale.set(Math.max(0.1, b.x1 - b.x0 - 0.2), Math.max(0.05, top - b.z0), Math.max(0.1, b.y1 - b.y0 - 0.2));
-        p.liquidMid = (b.z0 + top) / 2;
-        p.liquid.position.set((b.x0 + b.x1) / 2, p.liquidMid, (b.y0 + b.y1) / 2);
       }
     }
   }
@@ -979,27 +1346,43 @@ export function createScene(canvas, model) {
     const fl = last.wave ? { draftMoulded: last.wave.draftMoulded, trim: last.wave.trim } : last.float;
     shipBody.position.y = -fl.draftMoulded;
     pivot.rotation.z = -Math.atan(fl.trim / model.lbp);
-    pivot.rotation.x = (last.list * Math.PI) / 180;
+    // Keep the last finite heel (or 0 if none) when list is null (no positive righting lever / capsize).
+    const isFiniteList = typeof last.list === 'number' && Number.isFinite(last.list);
+    if (isFiniteList) {
+      lastFiniteList = last.list;
+      sceneState.capsized = false;
+    } else {
+      sceneState.capsized = true;
+    }
+    pivot.rotation.x = (lastFiniteList * Math.PI) / 180;
+    applyCapsizeTint(performance.now());
   }
 
   function update(result, opts) {
     last = result;
     view = { ...view, ...opts };
+    const src = result.wave ?? result.strength;
+    allowCache = buildAllowCache(src.points);
+    cachedDeflection = { xs: src.x, w: deflection(src.x, src.bm, ap, fp) };
     const waveFn = result.wave ? trochoid(result.wave.length, result.wave.height, result.wave.crestX) : null;
     waterObj.setWave(waveFn, result.wave?.height ?? 0);
     applyXrayMode();
     applyTanks(result.loaded);
     applySelection();
-    applyHull();
+    applyHullDeflection();
+    applyHullColors();
     applyPose();
     dirty = true;
   }
 
   function setView(opts) {
-    view = { ...view, ...opts };
-    applyXrayMode();
-    applySelection();
-    applyHull();
+    const prev = view;
+    const next = { ...view, ...opts };
+    view = next;
+    if (next.xray !== prev.xray) applyXrayMode();
+    if (next.selectedTank !== prev.selectedTank) applySelection();
+    if (next.exaggeration !== prev.exaggeration) applyHullDeflection();
+    if (next.heat !== prev.heat || next.limits !== prev.limits) applyHullColors();
     dirty = true;
   }
 
@@ -1008,13 +1391,37 @@ export function createScene(canvas, model) {
   let frames = 0;
   let fpsT = performance.now();
   let raf = 0;
-  let running = true;
+  let disposed = false;
+  let docVisible = !document.hidden;
+  let hasSize = canvas.clientWidth > 0 && canvas.clientHeight > 0;
+  let intersecting = true;
   const timeScale = reducedMotion ? 0.25 : 1.0;
+
+  function shouldRun() {
+    return !disposed && docVisible && hasSize && intersecting && canvas.offsetParent !== null;
+  }
+
+  function syncLoop() {
+    if (shouldRun()) {
+      if (!raf) {
+        fpsT = performance.now();
+        frames = 0;
+        raf = requestAnimationFrame(frame);
+      }
+    } else if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
 
   function resize() {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
-    if (!w || !h) return;
+    hasSize = w > 0 && h > 0;
+    if (!hasSize) {
+      syncLoop();
+      return;
+    }
     renderer.setSize(w, h, false);
     const aspect = w / h;
     camera.aspect = aspect;
@@ -1022,15 +1429,29 @@ export function createScene(canvas, model) {
     camera.fov = aspect < 1.55 ? Math.min(52, (2 * Math.atan(0.495 / aspect) * 180) / Math.PI) : 35;
     camera.updateProjectionMatrix();
     dirty = true;
+    syncLoop();
   }
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
 
+  const io =
+    typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          const rect = entry.boundingClientRect;
+          intersecting = entry.isIntersecting && rect.width > 0 && rect.height > 0;
+          syncLoop();
+        })
+      : null;
+  io?.observe(canvas);
+
   function frame(now) {
-    raf = requestAnimationFrame(frame);
-    if (!running) return;
+    raf = 0;
+    if (!shouldRun()) return;
     controls.update();
     waterObj.uniforms.uTime.value = (now / 1000) * timeScale;
+    if (sceneState.capsized) applyCapsizeTint(now);
     renderer.render(scene, camera);
     dirty = false;
     frames += 1;
@@ -1041,23 +1462,32 @@ export function createScene(canvas, model) {
       frames = 0;
       fpsT = now;
     }
+    raf = requestAnimationFrame(frame);
   }
+  const onVisibilityChange = () => {
+    docVisible = !document.hidden;
+    syncLoop();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
   resize();
-  raf = requestAnimationFrame(frame);
-  document.addEventListener('visibilitychange', () => {
-    running = !document.hidden;
-  });
 
   return {
     update,
     setView,
     resize,
+    state: sceneState,
     get dirty() {
       return dirty;
     },
     dispose() {
-      cancelAnimationFrame(raf);
+      disposed = true;
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
       ro.disconnect();
+      io?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       renderer.dispose();
     },
     three: { scene, camera, renderer, controls, hull: hullOpaque, water: waterObj.mesh, pivot },

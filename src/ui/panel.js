@@ -52,7 +52,8 @@ export function createTankPanel(root, model, store) {
       const sg = row.querySelector('.tank-sg input');
       const selectThis = () => store.set('selectedTank', t.id);
       row.addEventListener('pointerdown', selectThis);
-      slider.addEventListener('focus', selectThis);
+      // Any control in the row (slider or density) selects the tank, so Shift-Tab moves the highlight too.
+      row.addEventListener('focusin', selectThis);
       slider.addEventListener('input', () => {
         store.set('selectedTank', t.id);
         store.setTankFill(t.id, Number(slider.value));

@@ -205,6 +205,10 @@ input[type='range']::-moz-range-thumb {
   grid-template-columns: minmax(296px, 348px) minmax(0, 1fr) minmax(304px, 360px);
   gap: 1px; background: var(--line);
 }
+/* The stage comes first in the DOM (phones show it first); wider layouts place the columns explicitly. */
+.view-sim > .panel-loading { grid-column: 1; grid-row: 1; }
+.view-sim > .stage { grid-column: 2; grid-row: 1; }
+.view-sim > .panel-results { grid-column: 3; grid-row: 1; }
 .panel {
   background: var(--bg-1); overflow: auto;
   padding: 12px 13px 24px;
@@ -368,9 +372,8 @@ input[type='range']::-moz-range-thumb {
 }
 .slider { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--text-2); min-width: 0; }
 .slider output { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-body:not([data-wave='hog']):not([data-wave='sag']) .slider:has(#wave-length),
-body:not([data-wave='hog']):not([data-wave='sag']) .slider:has(#wave-height),
-body:not([data-wave='hog']):not([data-wave='sag']) .slider:has(#crest-x) { opacity: 0.42; }
+/* Wave sliders are disabled in still water; labels stay readable, only the track dims. */
+.slider input:disabled { opacity: 0.45; cursor: not-allowed; }
 .legend {
   position: absolute; right: 10px; bottom: 10px; z-index: 3;
   display: flex; align-items: center; gap: 7px;
@@ -621,8 +624,8 @@ body[data-heat='none'] .legend { opacity: 0; pointer-events: none; }
   .view-sim { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
   .panel-loading { max-height: 84vh; }
   .stage { min-height: 640px; }
-  .panel-results {
-    grid-column: 1 / -1;
+  .view-sim > .panel-results {
+    grid-column: 1 / -1; grid-row: 2;
     display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
     align-content: start;
   }
@@ -644,7 +647,7 @@ body[data-heat='none'] .legend { opacity: 0; pointer-events: none; }
   .tank-group > summary { top: 0; }
 
   /* Place 3D stage & charts first on phones; stack HUD above and controls below the canvas */
-  .stage { order: -1; display: flex; flex-direction: column; min-height: 0; }
+  .stage { display: flex; flex-direction: column; min-height: 0; }
   .scene-wrap { display: flex; flex-direction: column; overflow: hidden; }
   .scene-hud {
     position: static; order: 1;

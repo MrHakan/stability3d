@@ -348,7 +348,6 @@ function drawPctLabels(ctx, t, box, sx, sy, items) {
     ctx.save();
     ctx.textBaseline = chosen.above ? 'bottom' : 'top';
     ctx.fillStyle = it.pct >= 100 ? t.err : it.pct >= 90 ? t.warn : subdued ? t.textMuted : t.textBright;
-    ctx.globalAlpha = subdued ? 0.72 : 1.0;
     haloText(ctx, t.bg, txt, X, chosen.yText);
     ctx.restore();
   }
@@ -495,14 +494,23 @@ export function drawGz(canvas, result) {
   const pad = { l: 50, r: 12, t: 6, b: 24 };
   const lim40 = Math.min(40, s.floodAngle);
   const hasFlood = s.floodAngle < 70;
+  // Areas are measured from the equilibrium heel (list or loll), as in the engine.
+  const from = s.capsize ? 0 : (s.heel ?? 0);
+  const fromTxt = from < 0.05 ? '0' : from.toFixed(1);
+  const crit = (id) => s.criteria.find((c) => c.id === id)?.value ?? 0;
 
-  const legendItems = [
-    { label: `0–30° (${s.criteria[0].value.toFixed(3)} m·rad)`, color: t.area1, stroke: t.sf, fill: true },
-    { label: `30–${lim40.toFixed(0)}° (${s.criteria[2].value.toFixed(3)} m·rad)`, color: t.area2, stroke: t.bm, fill: true },
+  const legendItems = s.capsize
+    ? [{ label: 'No positive righting lever: capsize', color: t.err, dot: true }]
+    : [];
+  legendItems.push(
+    ...(s.capsize ? [] : [
+      { label: `${fromTxt}–30° (${crit('area30').toFixed(3)} m·rad)`, color: t.area1, stroke: t.sf, fill: true },
+      { label: `${Math.max(30, from).toFixed(0)}–${lim40.toFixed(0)}° (${crit('area3040').toFixed(3)} m·rad)`, color: t.area2, stroke: t.bm, fill: true },
+    ]),
     { label: `Max ${s.maxGz.toFixed(2)} m @ ${s.maxGzAngle.toFixed(1)}°`, color: t.bm, dot: true },
     { label: `GoM ${s.gom.toFixed(2)} m`, color: t.axis, dash: true },
     ...(hasFlood ? [{ label: `Flooding θf ${s.floodAngle.toFixed(1)}°`, color: t.err }] : []),
-  ];
+  );
   const legendH = drawLegendBar(ctx, t, pad.l, pad.t, w - pad.l - pad.r, legendItems);
 
   const titleH = 16;
@@ -531,8 +539,10 @@ export function drawGz(canvas, result) {
     ctx.closePath();
     ctx.fill();
   };
-  shade(0, 30, t.area1);
-  if (lim40 > 30) shade(30, lim40, t.area2);
+  if (!s.capsize) {
+    if (from < 30) shade(from, 30, t.area1);
+    if (lim40 > Math.max(30, from)) shade(Math.max(30, from), lim40, t.area2);
+  }
 
   // Vertical reference markers for 30°, 40° (when below θf) and flooding angle θf.
   const markerLines = [
@@ -565,15 +575,17 @@ export function drawGz(canvas, result) {
     }
   }
 
-  // GoM initial tangent: GZ = GoM · θ(rad) reaches GoM at 57.3°.
+  // GoM initial tangent from the curve's upright value (−|TCG| when G is off the centre line):
+  // it rises by GoM over one radian (57.3°).
   if (s.gom > 0) {
+    const g0 = s.curve[0]?.gz ?? 0;
     ctx.strokeStyle = t.axis;
     ctx.lineWidth = 1.1;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
-    ctx.moveTo(p.sx(0), p.sy(0));
-    const a1 = Math.min(57.3, (yMax / Math.max(s.gom, 1e-6)) * 57.3);
-    ctx.lineTo(p.sx(a1), p.sy((s.gom * a1) / 57.3));
+    ctx.moveTo(p.sx(0), p.sy(g0));
+    const a1 = Math.min(57.3, ((yMax - g0) / Math.max(s.gom, 1e-6)) * 57.3);
+    ctx.lineTo(p.sx(a1), p.sy(g0 + (s.gom * a1) / 57.3));
     ctx.stroke();
     ctx.setLineDash([]);
   }
