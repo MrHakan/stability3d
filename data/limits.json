@@ -1,0 +1,215 @@
+{
+ "source": "booklet 2.7 permissible still water bending moment & shear force",
+ "units": {
+  "bm": "t·m",
+  "sf": "t"
+ },
+ "sign": "bending moment: hogging positive; shear force: positive/negative as printed",
+ "bm": [
+  {
+   "frame": 30.5,
+   "seaHog": 71500.0,
+   "seaSag": 48000.0,
+   "portHog": 80000.0,
+   "portSag": 61000.0
+  },
+  {
+   "frame": 48.0,
+   "seaHog": 187000.0,
+   "seaSag": 152000.0,
+   "portHog": 191000.0,
+   "portSag": 156000.0
+  },
+  {
+   "frame": 54.0,
+   "seaHog": 240000.0,
+   "seaSag": 195000.0,
+   "portHog": 300000.0,
+   "portSag": 244000.0
+  },
+  {
+   "frame": 57.5,
+   "seaHog": 342000.0,
+   "seaSag": 320000.0,
+   "portHog": 357000.0,
+   "portSag": 333000.0
+  },
+  {
+   "frame": 61.0,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 64.5,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 68.0,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 71.5,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 75.0,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 78.5,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 82.0,
+   "seaHog": 450000.0,
+   "seaSag": 365000.0,
+   "portHog": 455100.0,
+   "portSag": 365000.0
+  },
+  {
+   "frame": 85.5,
+   "seaHog": 337000.0,
+   "seaSag": 237000.0,
+   "portHog": 351000.0,
+   "portSag": 299000.0
+  },
+  {
+   "frame": 89.0,
+   "seaHog": 214000.0,
+   "seaSag": 174000.0,
+   "portHog": 267000.0,
+   "portSag": 217000.0
+  },
+  {
+   "frame": 92.5,
+   "seaHog": 90000.0,
+   "seaSag": 85000.0,
+   "portHog": 120000.0,
+   "portSag": 99000.0
+  },
+  {
+   "frame": 96.0,
+   "seaHog": 33000.0,
+   "seaSag": 27000.0,
+   "portHog": 42000.0,
+   "portSag": 34000.0
+  }
+ ],
+ "sf": [
+  {
+   "frame": 48.0,
+   "seaPos": 7200.0,
+   "seaNeg": 6900.0,
+   "portPos": 9700.0,
+   "portNeg": 9700.0
+  },
+  {
+   "frame": 54.0,
+   "seaPos": 11000.0,
+   "seaNeg": 10700.0,
+   "portPos": 13800.0,
+   "portNeg": 13800.0
+  },
+  {
+   "frame": 57.5,
+   "seaPos": 8800.0,
+   "seaNeg": 8500.0,
+   "portPos": 11000.0,
+   "portNeg": 11000.0
+  },
+  {
+   "frame": 61.0,
+   "seaPos": 11250.0,
+   "seaNeg": 11250.0,
+   "portPos": 14000.0,
+   "portNeg": 14000.0
+  },
+  {
+   "frame": 64.5,
+   "seaPos": 8500.0,
+   "seaNeg": 8500.0,
+   "portPos": 10600.0,
+   "portNeg": 10600.0
+  },
+  {
+   "frame": 68.0,
+   "seaPos": 11250.0,
+   "seaNeg": 11250.0,
+   "portPos": 14000.0,
+   "portNeg": 14000.0
+  },
+  {
+   "frame": 71.5,
+   "seaPos": 9800.0,
+   "seaNeg": 9800.0,
+   "portPos": 12200.0,
+   "portNeg": 12200.0
+  },
+  {
+   "frame": 75.0,
+   "seaPos": 12920.0,
+   "seaNeg": 13600.0,
+   "portPos": 16100.0,
+   "portNeg": 16100.0
+  },
+  {
+   "frame": 78.5,
+   "seaPos": 8500.0,
+   "seaNeg": 8500.0,
+   "portPos": 10600.0,
+   "portNeg": 10600.0
+  },
+  {
+   "frame": 82.0,
+   "seaPos": 11250.0,
+   "seaNeg": 11250.0,
+   "portPos": 14000.0,
+   "portNeg": 14000.0
+  },
+  {
+   "frame": 85.5,
+   "seaPos": 8500.0,
+   "seaNeg": 8500.0,
+   "portPos": 10600.0,
+   "portNeg": 10600.0
+  },
+  {
+   "frame": 89.0,
+   "seaPos": 11250.0,
+   "seaNeg": 11250.0,
+   "portPos": 14000.0,
+   "portNeg": 14000.0
+  },
+  {
+   "frame": 92.5,
+   "seaPos": 8500.0,
+   "seaNeg": 8500.0,
+   "portPos": 10600.0,
+   "portNeg": 10600.0
+  },
+  {
+   "frame": 96.0,
+   "seaPos": 4300.0,
+   "seaNeg": 4400.0,
+   "portPos": 5500.0,
+   "portNeg": 5500.0
+  }
+ ]
+}

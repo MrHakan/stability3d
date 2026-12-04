@@ -1,0 +1,2291 @@
+{
+ "source": "booklet 6.3 down-flooding angle table; null = point not immersed within the calculated range",
+ "points": [
+  {
+   "id": "fan",
+   "name": "Pump room fan (downflooding opening)",
+   "frame": 52.0,
+   "fromCL": 7.49,
+   "aboveBL": 28.96
+  },
+  {
+   "id": "deckEdge",
+   "name": "Upper deck edge amidships (information only)",
+   "frame": 71.55,
+   "fromCL": 24.0,
+   "aboveBL": 23.7
+  }
+ ],
+ "tables": [
+  {
+   "trim": -4.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17007.0,
+     "fan": null,
+     "deckEdge": 70.87
+    },
+    {
+     "draft": 2.5,
+     "disp": 21794.0,
+     "fan": null,
+     "deckEdge": 66.38
+    },
+    {
+     "draft": 3.0,
+     "disp": 26681.0,
+     "fan": null,
+     "deckEdge": 62.33
+    },
+    {
+     "draft": 3.5,
+     "disp": 31645.0,
+     "fan": null,
+     "deckEdge": 58.69
+    },
+    {
+     "draft": 4.0,
+     "disp": 36676.0,
+     "fan": null,
+     "deckEdge": 55.35
+    },
+    {
+     "draft": 4.5,
+     "disp": 41764.0,
+     "fan": null,
+     "deckEdge": 52.38
+    },
+    {
+     "draft": 5.0,
+     "disp": 46905.0,
+     "fan": null,
+     "deckEdge": 49.62
+    },
+    {
+     "draft": 5.5,
+     "disp": 52094.0,
+     "fan": null,
+     "deckEdge": 47.15
+    },
+    {
+     "draft": 6.0,
+     "disp": 57328.0,
+     "fan": null,
+     "deckEdge": 44.85
+    },
+    {
+     "draft": 6.5,
+     "disp": 62604.0,
+     "fan": null,
+     "deckEdge": 42.76
+    },
+    {
+     "draft": 7.0,
+     "disp": 67921.0,
+     "fan": null,
+     "deckEdge": 40.83
+    },
+    {
+     "draft": 7.5,
+     "disp": 73277.0,
+     "fan": null,
+     "deckEdge": 39.03
+    },
+    {
+     "draft": 8.0,
+     "disp": 78673.0,
+     "fan": null,
+     "deckEdge": 37.34
+    },
+    {
+     "draft": 8.5,
+     "disp": 84105.0,
+     "fan": null,
+     "deckEdge": 35.75
+    },
+    {
+     "draft": 9.0,
+     "disp": 89587.0,
+     "fan": null,
+     "deckEdge": 34.25
+    },
+    {
+     "draft": 9.5,
+     "disp": 95113.0,
+     "fan": null,
+     "deckEdge": 32.84
+    },
+    {
+     "draft": 10.0,
+     "disp": 100686.0,
+     "fan": null,
+     "deckEdge": 31.49
+    },
+    {
+     "draft": 10.5,
+     "disp": 106311.0,
+     "fan": 78.22,
+     "deckEdge": 30.21
+    },
+    {
+     "draft": 11.0,
+     "disp": 111975.0,
+     "fan": 75.46,
+     "deckEdge": 29.0
+    },
+    {
+     "draft": 11.5,
+     "disp": 117707.0,
+     "fan": 72.74,
+     "deckEdge": 27.84
+    },
+    {
+     "draft": 12.0,
+     "disp": 123495.0,
+     "fan": 69.99,
+     "deckEdge": 26.71
+    },
+    {
+     "draft": 12.5,
+     "disp": 129321.0,
+     "fan": 67.21,
+     "deckEdge": 25.62
+    },
+    {
+     "draft": 13.0,
+     "disp": 135191.0,
+     "fan": 64.38,
+     "deckEdge": 24.54
+    },
+    {
+     "draft": 13.5,
+     "disp": 141104.0,
+     "fan": 61.54,
+     "deckEdge": 23.46
+    },
+    {
+     "draft": 14.0,
+     "disp": 147052.0,
+     "fan": 58.71,
+     "deckEdge": 22.34
+    },
+    {
+     "draft": 14.5,
+     "disp": 153025.0,
+     "fan": 55.94,
+     "deckEdge": 21.23
+    },
+    {
+     "draft": 15.0,
+     "disp": 159017.0,
+     "fan": 53.23,
+     "deckEdge": 20.12
+    },
+    {
+     "draft": 15.5,
+     "disp": 165019.0,
+     "fan": 50.61,
+     "deckEdge": 19.01
+    },
+    {
+     "draft": 16.0,
+     "disp": 171026.0,
+     "fan": 48.09,
+     "deckEdge": 17.89
+    },
+    {
+     "draft": 16.5,
+     "disp": 177030.0,
+     "fan": 45.67,
+     "deckEdge": 16.76
+    },
+    {
+     "draft": 17.0,
+     "disp": 183032.0,
+     "fan": 43.35,
+     "deckEdge": 15.63
+    },
+    {
+     "draft": 17.5,
+     "disp": 189033.0,
+     "fan": 41.11,
+     "deckEdge": 14.5
+    },
+    {
+     "draft": 18.0,
+     "disp": 195032.0,
+     "fan": 38.9,
+     "deckEdge": 13.36
+    },
+    {
+     "draft": 18.5,
+     "disp": 201033.0,
+     "fan": 36.64,
+     "deckEdge": 12.21
+    },
+    {
+     "draft": 19.0,
+     "disp": 207035.0,
+     "fan": 34.38,
+     "deckEdge": 11.06
+    },
+    {
+     "draft": 19.5,
+     "disp": 213041.0,
+     "fan": 32.02,
+     "deckEdge": 9.9
+    },
+    {
+     "draft": 20.0,
+     "disp": 219050.0,
+     "fan": 29.65,
+     "deckEdge": 8.73
+    }
+   ]
+  },
+  {
+   "trim": -3.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17255.0,
+     "fan": null,
+     "deckEdge": 70.31
+    },
+    {
+     "draft": 2.5,
+     "disp": 22086.0,
+     "fan": null,
+     "deckEdge": 65.92
+    },
+    {
+     "draft": 3.0,
+     "disp": 27004.0,
+     "fan": null,
+     "deckEdge": 61.97
+    },
+    {
+     "draft": 3.5,
+     "disp": 31990.0,
+     "fan": null,
+     "deckEdge": 58.38
+    },
+    {
+     "draft": 4.0,
+     "disp": 37037.0,
+     "fan": null,
+     "deckEdge": 55.09
+    },
+    {
+     "draft": 4.5,
+     "disp": 42137.0,
+     "fan": null,
+     "deckEdge": 52.13
+    },
+    {
+     "draft": 5.0,
+     "disp": 47286.0,
+     "fan": null,
+     "deckEdge": 49.41
+    },
+    {
+     "draft": 5.5,
+     "disp": 52479.0,
+     "fan": null,
+     "deckEdge": 46.96
+    },
+    {
+     "draft": 6.0,
+     "disp": 57714.0,
+     "fan": null,
+     "deckEdge": 44.69
+    },
+    {
+     "draft": 6.5,
+     "disp": 62988.0,
+     "fan": null,
+     "deckEdge": 42.62
+    },
+    {
+     "draft": 7.0,
+     "disp": 68299.0,
+     "fan": null,
+     "deckEdge": 40.7
+    },
+    {
+     "draft": 7.5,
+     "disp": 73648.0,
+     "fan": null,
+     "deckEdge": 38.93
+    },
+    {
+     "draft": 8.0,
+     "disp": 79032.0,
+     "fan": null,
+     "deckEdge": 37.25
+    },
+    {
+     "draft": 8.5,
+     "disp": 84453.0,
+     "fan": null,
+     "deckEdge": 35.68
+    },
+    {
+     "draft": 9.0,
+     "disp": 89908.0,
+     "fan": null,
+     "deckEdge": 34.2
+    },
+    {
+     "draft": 9.5,
+     "disp": 95410.0,
+     "fan": null,
+     "deckEdge": 32.79
+    },
+    {
+     "draft": 10.0,
+     "disp": 100956.0,
+     "fan": null,
+     "deckEdge": 31.46
+    },
+    {
+     "draft": 10.5,
+     "disp": 106545.0,
+     "fan": 79.78,
+     "deckEdge": 30.19
+    },
+    {
+     "draft": 11.0,
+     "disp": 112184.0,
+     "fan": 76.95,
+     "deckEdge": 28.99
+    },
+    {
+     "draft": 11.5,
+     "disp": 117860.0,
+     "fan": 74.22,
+     "deckEdge": 27.84
+    },
+    {
+     "draft": 12.0,
+     "disp": 123601.0,
+     "fan": 71.52,
+     "deckEdge": 26.72
+    },
+    {
+     "draft": 12.5,
+     "disp": 129394.0,
+     "fan": 68.78,
+     "deckEdge": 25.63
+    },
+    {
+     "draft": 13.0,
+     "disp": 135224.0,
+     "fan": 66.02,
+     "deckEdge": 24.56
+    },
+    {
+     "draft": 13.5,
+     "disp": 141097.0,
+     "fan": 63.22,
+     "deckEdge": 23.48
+    },
+    {
+     "draft": 14.0,
+     "disp": 147010.0,
+     "fan": 60.42,
+     "deckEdge": 22.37
+    },
+    {
+     "draft": 14.5,
+     "disp": 152955.0,
+     "fan": 57.64,
+     "deckEdge": 21.26
+    },
+    {
+     "draft": 15.0,
+     "disp": 158925.0,
+     "fan": 54.92,
+     "deckEdge": 20.16
+    },
+    {
+     "draft": 15.5,
+     "disp": 164911.0,
+     "fan": 52.26,
+     "deckEdge": 19.04
+    },
+    {
+     "draft": 16.0,
+     "disp": 170907.0,
+     "fan": 49.69,
+     "deckEdge": 17.92
+    },
+    {
+     "draft": 16.5,
+     "disp": 176907.0,
+     "fan": 47.22,
+     "deckEdge": 16.78
+    },
+    {
+     "draft": 17.0,
+     "disp": 182907.0,
+     "fan": 44.85,
+     "deckEdge": 15.65
+    },
+    {
+     "draft": 17.5,
+     "disp": 188907.0,
+     "fan": 42.57,
+     "deckEdge": 14.52
+    },
+    {
+     "draft": 18.0,
+     "disp": 194907.0,
+     "fan": 40.35,
+     "deckEdge": 13.38
+    },
+    {
+     "draft": 18.5,
+     "disp": 200910.0,
+     "fan": 38.1,
+     "deckEdge": 12.22
+    },
+    {
+     "draft": 19.0,
+     "disp": 206915.0,
+     "fan": 35.86,
+     "deckEdge": 11.07
+    },
+    {
+     "draft": 19.5,
+     "disp": 212924.0,
+     "fan": 33.54,
+     "deckEdge": 9.92
+    },
+    {
+     "draft": 20.0,
+     "disp": 218937.0,
+     "fan": 31.18,
+     "deckEdge": 8.75
+    }
+   ]
+  },
+  {
+   "trim": -2.5,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17403.0,
+     "fan": null,
+     "deckEdge": 70.07
+    },
+    {
+     "draft": 2.5,
+     "disp": 22251.0,
+     "fan": null,
+     "deckEdge": 65.74
+    },
+    {
+     "draft": 3.0,
+     "disp": 27179.0,
+     "fan": null,
+     "deckEdge": 61.82
+    },
+    {
+     "draft": 3.5,
+     "disp": 32176.0,
+     "fan": null,
+     "deckEdge": 58.25
+    },
+    {
+     "draft": 4.0,
+     "disp": 37229.0,
+     "fan": null,
+     "deckEdge": 54.97
+    },
+    {
+     "draft": 4.5,
+     "disp": 42334.0,
+     "fan": null,
+     "deckEdge": 52.02
+    },
+    {
+     "draft": 5.0,
+     "disp": 47486.0,
+     "fan": null,
+     "deckEdge": 49.31
+    },
+    {
+     "draft": 5.5,
+     "disp": 52680.0,
+     "fan": null,
+     "deckEdge": 46.87
+    },
+    {
+     "draft": 6.0,
+     "disp": 57915.0,
+     "fan": null,
+     "deckEdge": 44.62
+    },
+    {
+     "draft": 6.5,
+     "disp": 63188.0,
+     "fan": null,
+     "deckEdge": 42.55
+    },
+    {
+     "draft": 7.0,
+     "disp": 68497.0,
+     "fan": null,
+     "deckEdge": 40.65
+    },
+    {
+     "draft": 7.5,
+     "disp": 73841.0,
+     "fan": null,
+     "deckEdge": 38.88
+    },
+    {
+     "draft": 8.0,
+     "disp": 79220.0,
+     "fan": null,
+     "deckEdge": 37.21
+    },
+    {
+     "draft": 8.5,
+     "disp": 84634.0,
+     "fan": null,
+     "deckEdge": 35.64
+    },
+    {
+     "draft": 9.0,
+     "disp": 90083.0,
+     "fan": null,
+     "deckEdge": 34.17
+    },
+    {
+     "draft": 9.5,
+     "disp": 95569.0,
+     "fan": null,
+     "deckEdge": 32.77
+    },
+    {
+     "draft": 10.0,
+     "disp": 101101.0,
+     "fan": null,
+     "deckEdge": 31.44
+    },
+    {
+     "draft": 10.5,
+     "disp": 106676.0,
+     "fan": null,
+     "deckEdge": 30.18
+    },
+    {
+     "draft": 11.0,
+     "disp": 112295.0,
+     "fan": 77.72,
+     "deckEdge": 28.99
+    },
+    {
+     "draft": 11.5,
+     "disp": 117957.0,
+     "fan": 74.94,
+     "deckEdge": 27.84
+    },
+    {
+     "draft": 12.0,
+     "disp": 123666.0,
+     "fan": 72.27,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129440.0,
+     "fan": 69.55,
+     "deckEdge": 25.64
+    },
+    {
+     "draft": 13.0,
+     "disp": 135254.0,
+     "fan": 66.82,
+     "deckEdge": 24.57
+    },
+    {
+     "draft": 13.5,
+     "disp": 141106.0,
+     "fan": 64.05,
+     "deckEdge": 23.5
+    },
+    {
+     "draft": 14.0,
+     "disp": 146998.0,
+     "fan": 61.26,
+     "deckEdge": 22.39
+    },
+    {
+     "draft": 14.5,
+     "disp": 152927.0,
+     "fan": 58.49,
+     "deckEdge": 21.28
+    },
+    {
+     "draft": 15.0,
+     "disp": 158883.0,
+     "fan": 55.76,
+     "deckEdge": 20.17
+    },
+    {
+     "draft": 15.5,
+     "disp": 164859.0,
+     "fan": 53.1,
+     "deckEdge": 19.06
+    },
+    {
+     "draft": 16.0,
+     "disp": 170848.0,
+     "fan": 50.51,
+     "deckEdge": 17.94
+    },
+    {
+     "draft": 16.5,
+     "disp": 176845.0,
+     "fan": 48.01,
+     "deckEdge": 16.79
+    },
+    {
+     "draft": 17.0,
+     "disp": 182845.0,
+     "fan": 45.61,
+     "deckEdge": 15.66
+    },
+    {
+     "draft": 17.5,
+     "disp": 188844.0,
+     "fan": 43.32,
+     "deckEdge": 14.53
+    },
+    {
+     "draft": 18.0,
+     "disp": 194845.0,
+     "fan": 41.09,
+     "deckEdge": 13.39
+    },
+    {
+     "draft": 18.5,
+     "disp": 200849.0,
+     "fan": 38.85,
+     "deckEdge": 12.23
+    },
+    {
+     "draft": 19.0,
+     "disp": 206856.0,
+     "fan": 36.6,
+     "deckEdge": 11.08
+    },
+    {
+     "draft": 19.5,
+     "disp": 212867.0,
+     "fan": 34.31,
+     "deckEdge": 9.92
+    },
+    {
+     "draft": 20.0,
+     "disp": 218883.0,
+     "fan": 31.95,
+     "deckEdge": 8.76
+    }
+   ]
+  },
+  {
+   "trim": -2.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17565.0,
+     "fan": null,
+     "deckEdge": 69.87
+    },
+    {
+     "draft": 2.5,
+     "disp": 22426.0,
+     "fan": null,
+     "deckEdge": 65.59
+    },
+    {
+     "draft": 3.0,
+     "disp": 27364.0,
+     "fan": null,
+     "deckEdge": 61.7
+    },
+    {
+     "draft": 3.5,
+     "disp": 32369.0,
+     "fan": null,
+     "deckEdge": 58.14
+    },
+    {
+     "draft": 4.0,
+     "disp": 37428.0,
+     "fan": null,
+     "deckEdge": 54.87
+    },
+    {
+     "draft": 4.5,
+     "disp": 42538.0,
+     "fan": null,
+     "deckEdge": 51.92
+    },
+    {
+     "draft": 5.0,
+     "disp": 47692.0,
+     "fan": null,
+     "deckEdge": 49.23
+    },
+    {
+     "draft": 5.5,
+     "disp": 52887.0,
+     "fan": null,
+     "deckEdge": 46.79
+    },
+    {
+     "draft": 6.0,
+     "disp": 58122.0,
+     "fan": null,
+     "deckEdge": 44.55
+    },
+    {
+     "draft": 6.5,
+     "disp": 63393.0,
+     "fan": null,
+     "deckEdge": 42.49
+    },
+    {
+     "draft": 7.0,
+     "disp": 68699.0,
+     "fan": null,
+     "deckEdge": 40.59
+    },
+    {
+     "draft": 7.5,
+     "disp": 74039.0,
+     "fan": null,
+     "deckEdge": 38.84
+    },
+    {
+     "draft": 8.0,
+     "disp": 79413.0,
+     "fan": null,
+     "deckEdge": 37.17
+    },
+    {
+     "draft": 8.5,
+     "disp": 84820.0,
+     "fan": null,
+     "deckEdge": 35.61
+    },
+    {
+     "draft": 9.0,
+     "disp": 90261.0,
+     "fan": null,
+     "deckEdge": 34.14
+    },
+    {
+     "draft": 9.5,
+     "disp": 95734.0,
+     "fan": null,
+     "deckEdge": 32.75
+    },
+    {
+     "draft": 10.0,
+     "disp": 101253.0,
+     "fan": null,
+     "deckEdge": 31.42
+    },
+    {
+     "draft": 10.5,
+     "disp": 106813.0,
+     "fan": null,
+     "deckEdge": 30.17
+    },
+    {
+     "draft": 11.0,
+     "disp": 112416.0,
+     "fan": 78.48,
+     "deckEdge": 28.98
+    },
+    {
+     "draft": 11.5,
+     "disp": 118065.0,
+     "fan": 75.67,
+     "deckEdge": 27.84
+    },
+    {
+     "draft": 12.0,
+     "disp": 123748.0,
+     "fan": 72.99,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129494.0,
+     "fan": 70.31,
+     "deckEdge": 25.65
+    },
+    {
+     "draft": 13.0,
+     "disp": 135292.0,
+     "fan": 67.59,
+     "deckEdge": 24.58
+    },
+    {
+     "draft": 13.5,
+     "disp": 141122.0,
+     "fan": 64.86,
+     "deckEdge": 23.51
+    },
+    {
+     "draft": 14.0,
+     "disp": 146994.0,
+     "fan": 62.1,
+     "deckEdge": 22.4
+    },
+    {
+     "draft": 14.5,
+     "disp": 152904.0,
+     "fan": 59.34,
+     "deckEdge": 21.29
+    },
+    {
+     "draft": 15.0,
+     "disp": 158845.0,
+     "fan": 56.61,
+     "deckEdge": 20.18
+    },
+    {
+     "draft": 15.5,
+     "disp": 164809.0,
+     "fan": 53.94,
+     "deckEdge": 19.07
+    },
+    {
+     "draft": 16.0,
+     "disp": 170791.0,
+     "fan": 51.33,
+     "deckEdge": 17.95
+    },
+    {
+     "draft": 16.5,
+     "disp": 176783.0,
+     "fan": 48.81,
+     "deckEdge": 16.8
+    },
+    {
+     "draft": 17.0,
+     "disp": 182782.0,
+     "fan": 46.39,
+     "deckEdge": 15.67
+    },
+    {
+     "draft": 17.5,
+     "disp": 188782.0,
+     "fan": 44.07,
+     "deckEdge": 14.54
+    },
+    {
+     "draft": 18.0,
+     "disp": 194784.0,
+     "fan": 41.83,
+     "deckEdge": 13.4
+    },
+    {
+     "draft": 18.5,
+     "disp": 200789.0,
+     "fan": 39.61,
+     "deckEdge": 12.24
+    },
+    {
+     "draft": 19.0,
+     "disp": 206798.0,
+     "fan": 37.34,
+     "deckEdge": 11.08
+    },
+    {
+     "draft": 19.5,
+     "disp": 212811.0,
+     "fan": 35.09,
+     "deckEdge": 9.93
+    },
+    {
+     "draft": 20.0,
+     "disp": 218829.0,
+     "fan": 32.73,
+     "deckEdge": 8.74
+    }
+   ]
+  },
+  {
+   "trim": -1.5,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17740.0,
+     "fan": null,
+     "deckEdge": 69.71
+    },
+    {
+     "draft": 2.5,
+     "disp": 22611.0,
+     "fan": null,
+     "deckEdge": 65.46
+    },
+    {
+     "draft": 3.0,
+     "disp": 27558.0,
+     "fan": null,
+     "deckEdge": 61.58
+    },
+    {
+     "draft": 3.5,
+     "disp": 32569.0,
+     "fan": null,
+     "deckEdge": 58.04
+    },
+    {
+     "draft": 4.0,
+     "disp": 37634.0,
+     "fan": null,
+     "deckEdge": 54.79
+    },
+    {
+     "draft": 4.5,
+     "disp": 42747.0,
+     "fan": null,
+     "deckEdge": 51.84
+    },
+    {
+     "draft": 5.0,
+     "disp": 47903.0,
+     "fan": null,
+     "deckEdge": 49.15
+    },
+    {
+     "draft": 5.5,
+     "disp": 53100.0,
+     "fan": null,
+     "deckEdge": 46.72
+    },
+    {
+     "draft": 6.0,
+     "disp": 58334.0,
+     "fan": null,
+     "deckEdge": 44.49
+    },
+    {
+     "draft": 6.5,
+     "disp": 63603.0,
+     "fan": null,
+     "deckEdge": 42.43
+    },
+    {
+     "draft": 7.0,
+     "disp": 68906.0,
+     "fan": null,
+     "deckEdge": 40.54
+    },
+    {
+     "draft": 7.5,
+     "disp": 74242.0,
+     "fan": null,
+     "deckEdge": 38.79
+    },
+    {
+     "draft": 8.0,
+     "disp": 79611.0,
+     "fan": null,
+     "deckEdge": 37.13
+    },
+    {
+     "draft": 8.5,
+     "disp": 85011.0,
+     "fan": null,
+     "deckEdge": 35.58
+    },
+    {
+     "draft": 9.0,
+     "disp": 90444.0,
+     "fan": null,
+     "deckEdge": 34.12
+    },
+    {
+     "draft": 9.5,
+     "disp": 95906.0,
+     "fan": null,
+     "deckEdge": 32.73
+    },
+    {
+     "draft": 10.0,
+     "disp": 101412.0,
+     "fan": null,
+     "deckEdge": 31.41
+    },
+    {
+     "draft": 10.5,
+     "disp": 106958.0,
+     "fan": null,
+     "deckEdge": 30.16
+    },
+    {
+     "draft": 11.0,
+     "disp": 112545.0,
+     "fan": 79.24,
+     "deckEdge": 28.97
+    },
+    {
+     "draft": 11.5,
+     "disp": 118173.0,
+     "fan": 76.42,
+     "deckEdge": 27.83
+    },
+    {
+     "draft": 12.0,
+     "disp": 123841.0,
+     "fan": 73.7,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129557.0,
+     "fan": 71.06,
+     "deckEdge": 25.65
+    },
+    {
+     "draft": 13.0,
+     "disp": 135334.0,
+     "fan": 68.36,
+     "deckEdge": 24.58
+    },
+    {
+     "draft": 13.5,
+     "disp": 141148.0,
+     "fan": 65.66,
+     "deckEdge": 23.52
+    },
+    {
+     "draft": 14.0,
+     "disp": 146998.0,
+     "fan": 62.92,
+     "deckEdge": 22.41
+    },
+    {
+     "draft": 14.5,
+     "disp": 152888.0,
+     "fan": 60.18,
+     "deckEdge": 21.31
+    },
+    {
+     "draft": 15.0,
+     "disp": 158811.0,
+     "fan": 57.45,
+     "deckEdge": 20.2
+    },
+    {
+     "draft": 15.5,
+     "disp": 164763.0,
+     "fan": 54.78,
+     "deckEdge": 19.09
+    },
+    {
+     "draft": 16.0,
+     "disp": 170735.0,
+     "fan": 52.16,
+     "deckEdge": 17.97
+    },
+    {
+     "draft": 16.5,
+     "disp": 176723.0,
+     "fan": 49.62,
+     "deckEdge": 16.82
+    },
+    {
+     "draft": 17.0,
+     "disp": 182719.0,
+     "fan": 47.18,
+     "deckEdge": 15.68
+    },
+    {
+     "draft": 17.5,
+     "disp": 188720.0,
+     "fan": 44.84,
+     "deckEdge": 14.54
+    },
+    {
+     "draft": 18.0,
+     "disp": 194723.0,
+     "fan": 42.58,
+     "deckEdge": 13.4
+    },
+    {
+     "draft": 18.5,
+     "disp": 200730.0,
+     "fan": 40.36,
+     "deckEdge": 12.24
+    },
+    {
+     "draft": 19.0,
+     "disp": 206741.0,
+     "fan": 38.1,
+     "deckEdge": 11.08
+    },
+    {
+     "draft": 19.5,
+     "disp": 212756.0,
+     "fan": 35.84,
+     "deckEdge": 9.93
+    },
+    {
+     "draft": 20.0,
+     "disp": 218777.0,
+     "fan": 33.51,
+     "deckEdge": 8.75
+    }
+   ]
+  },
+  {
+   "trim": -1.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 17927.0,
+     "fan": null,
+     "deckEdge": 69.6
+    },
+    {
+     "draft": 2.5,
+     "disp": 22806.0,
+     "fan": null,
+     "deckEdge": 65.37
+    },
+    {
+     "draft": 3.0,
+     "disp": 27760.0,
+     "fan": null,
+     "deckEdge": 61.48
+    },
+    {
+     "draft": 3.5,
+     "disp": 32776.0,
+     "fan": null,
+     "deckEdge": 57.96
+    },
+    {
+     "draft": 4.0,
+     "disp": 37846.0,
+     "fan": null,
+     "deckEdge": 54.71
+    },
+    {
+     "draft": 4.5,
+     "disp": 42962.0,
+     "fan": null,
+     "deckEdge": 51.76
+    },
+    {
+     "draft": 5.0,
+     "disp": 48121.0,
+     "fan": null,
+     "deckEdge": 49.08
+    },
+    {
+     "draft": 5.5,
+     "disp": 53318.0,
+     "fan": null,
+     "deckEdge": 46.65
+    },
+    {
+     "draft": 6.0,
+     "disp": 58551.0,
+     "fan": null,
+     "deckEdge": 44.43
+    },
+    {
+     "draft": 6.5,
+     "disp": 63818.0,
+     "fan": null,
+     "deckEdge": 42.38
+    },
+    {
+     "draft": 7.0,
+     "disp": 69118.0,
+     "fan": null,
+     "deckEdge": 40.5
+    },
+    {
+     "draft": 7.5,
+     "disp": 74450.0,
+     "fan": null,
+     "deckEdge": 38.75
+    },
+    {
+     "draft": 8.0,
+     "disp": 79813.0,
+     "fan": null,
+     "deckEdge": 37.1
+    },
+    {
+     "draft": 8.5,
+     "disp": 85207.0,
+     "fan": null,
+     "deckEdge": 35.55
+    },
+    {
+     "draft": 9.0,
+     "disp": 90632.0,
+     "fan": null,
+     "deckEdge": 34.09
+    },
+    {
+     "draft": 9.5,
+     "disp": 96089.0,
+     "fan": null,
+     "deckEdge": 32.71
+    },
+    {
+     "draft": 10.0,
+     "disp": 101577.0,
+     "fan": null,
+     "deckEdge": 31.39
+    },
+    {
+     "draft": 10.5,
+     "disp": 107109.0,
+     "fan": null,
+     "deckEdge": 30.15
+    },
+    {
+     "draft": 11.0,
+     "disp": 112680.0,
+     "fan": null,
+     "deckEdge": 28.97
+    },
+    {
+     "draft": 11.5,
+     "disp": 118290.0,
+     "fan": 77.16,
+     "deckEdge": 27.83
+    },
+    {
+     "draft": 12.0,
+     "disp": 123946.0,
+     "fan": 74.41,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129635.0,
+     "fan": 71.78,
+     "deckEdge": 25.65
+    },
+    {
+     "draft": 13.0,
+     "disp": 135383.0,
+     "fan": 69.12,
+     "deckEdge": 24.59
+    },
+    {
+     "draft": 13.5,
+     "disp": 141181.0,
+     "fan": 66.44,
+     "deckEdge": 23.53
+    },
+    {
+     "draft": 14.0,
+     "disp": 147010.0,
+     "fan": 63.73,
+     "deckEdge": 22.42
+    },
+    {
+     "draft": 14.5,
+     "disp": 152878.0,
+     "fan": 61.0,
+     "deckEdge": 21.32
+    },
+    {
+     "draft": 15.0,
+     "disp": 158784.0,
+     "fan": 58.29,
+     "deckEdge": 20.21
+    },
+    {
+     "draft": 15.5,
+     "disp": 164720.0,
+     "fan": 55.62,
+     "deckEdge": 19.1
+    },
+    {
+     "draft": 16.0,
+     "disp": 170682.0,
+     "fan": 53.0,
+     "deckEdge": 17.98
+    },
+    {
+     "draft": 16.5,
+     "disp": 176663.0,
+     "fan": 50.44,
+     "deckEdge": 16.83
+    },
+    {
+     "draft": 17.0,
+     "disp": 182657.0,
+     "fan": 47.98,
+     "deckEdge": 15.69
+    },
+    {
+     "draft": 17.5,
+     "disp": 188658.0,
+     "fan": 45.61,
+     "deckEdge": 14.55
+    },
+    {
+     "draft": 18.0,
+     "disp": 194663.0,
+     "fan": 43.34,
+     "deckEdge": 13.41
+    },
+    {
+     "draft": 18.5,
+     "disp": 200671.0,
+     "fan": 41.1,
+     "deckEdge": 12.25
+    },
+    {
+     "draft": 19.0,
+     "disp": 206684.0,
+     "fan": 38.87,
+     "deckEdge": 11.09
+    },
+    {
+     "draft": 19.5,
+     "disp": 212702.0,
+     "fan": 36.6,
+     "deckEdge": 9.94
+    },
+    {
+     "draft": 20.0,
+     "disp": 218726.0,
+     "fan": 34.3,
+     "deckEdge": 8.75
+    }
+   ]
+  },
+  {
+   "trim": -0.5,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 18125.0,
+     "fan": null,
+     "deckEdge": 69.52
+    },
+    {
+     "draft": 2.5,
+     "disp": 23011.0,
+     "fan": null,
+     "deckEdge": 65.3
+    },
+    {
+     "draft": 3.0,
+     "disp": 27970.0,
+     "fan": null,
+     "deckEdge": 61.41
+    },
+    {
+     "draft": 3.5,
+     "disp": 32990.0,
+     "fan": null,
+     "deckEdge": 57.89
+    },
+    {
+     "draft": 4.0,
+     "disp": 38064.0,
+     "fan": null,
+     "deckEdge": 54.64
+    },
+    {
+     "draft": 4.5,
+     "disp": 43183.0,
+     "fan": null,
+     "deckEdge": 51.71
+    },
+    {
+     "draft": 5.0,
+     "disp": 48343.0,
+     "fan": null,
+     "deckEdge": 49.02
+    },
+    {
+     "draft": 5.5,
+     "disp": 53540.0,
+     "fan": null,
+     "deckEdge": 46.59
+    },
+    {
+     "draft": 6.0,
+     "disp": 58772.0,
+     "fan": null,
+     "deckEdge": 44.38
+    },
+    {
+     "draft": 6.5,
+     "disp": 64037.0,
+     "fan": null,
+     "deckEdge": 42.33
+    },
+    {
+     "draft": 7.0,
+     "disp": 69335.0,
+     "fan": null,
+     "deckEdge": 40.45
+    },
+    {
+     "draft": 7.5,
+     "disp": 74662.0,
+     "fan": null,
+     "deckEdge": 38.71
+    },
+    {
+     "draft": 8.0,
+     "disp": 80020.0,
+     "fan": null,
+     "deckEdge": 37.06
+    },
+    {
+     "draft": 8.5,
+     "disp": 85408.0,
+     "fan": null,
+     "deckEdge": 35.52
+    },
+    {
+     "draft": 9.0,
+     "disp": 90825.0,
+     "fan": null,
+     "deckEdge": 34.07
+    },
+    {
+     "draft": 9.5,
+     "disp": 96273.0,
+     "fan": null,
+     "deckEdge": 32.69
+    },
+    {
+     "draft": 10.0,
+     "disp": 101748.0,
+     "fan": null,
+     "deckEdge": 31.38
+    },
+    {
+     "draft": 10.5,
+     "disp": 107266.0,
+     "fan": null,
+     "deckEdge": 30.13
+    },
+    {
+     "draft": 11.0,
+     "disp": 112821.0,
+     "fan": null,
+     "deckEdge": 28.96
+    },
+    {
+     "draft": 11.5,
+     "disp": 118416.0,
+     "fan": 77.91,
+     "deckEdge": 27.83
+    },
+    {
+     "draft": 12.0,
+     "disp": 124052.0,
+     "fan": 75.13,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129725.0,
+     "fan": 72.47,
+     "deckEdge": 25.66
+    },
+    {
+     "draft": 13.0,
+     "disp": 135441.0,
+     "fan": 69.87,
+     "deckEdge": 24.6
+    },
+    {
+     "draft": 13.5,
+     "disp": 141218.0,
+     "fan": 67.21,
+     "deckEdge": 23.53
+    },
+    {
+     "draft": 14.0,
+     "disp": 147030.0,
+     "fan": 64.53,
+     "deckEdge": 22.43
+    },
+    {
+     "draft": 14.5,
+     "disp": 152877.0,
+     "fan": 61.82,
+     "deckEdge": 21.33
+    },
+    {
+     "draft": 15.0,
+     "disp": 158762.0,
+     "fan": 59.12,
+     "deckEdge": 20.22
+    },
+    {
+     "draft": 15.5,
+     "disp": 164683.0,
+     "fan": 56.45,
+     "deckEdge": 19.11
+    },
+    {
+     "draft": 16.0,
+     "disp": 170633.0,
+     "fan": 53.83,
+     "deckEdge": 17.99
+    },
+    {
+     "draft": 16.5,
+     "disp": 176606.0,
+     "fan": 51.27,
+     "deckEdge": 16.84
+    },
+    {
+     "draft": 17.0,
+     "disp": 182597.0,
+     "fan": 48.78,
+     "deckEdge": 15.7
+    },
+    {
+     "draft": 17.5,
+     "disp": 188597.0,
+     "fan": 46.4,
+     "deckEdge": 14.56
+    },
+    {
+     "draft": 18.0,
+     "disp": 194604.0,
+     "fan": 44.11,
+     "deckEdge": 13.42
+    },
+    {
+     "draft": 18.5,
+     "disp": 200614.0,
+     "fan": 41.86,
+     "deckEdge": 12.25
+    },
+    {
+     "draft": 19.0,
+     "disp": 206629.0,
+     "fan": 39.65,
+     "deckEdge": 11.09
+    },
+    {
+     "draft": 19.5,
+     "disp": 212650.0,
+     "fan": 37.37,
+     "deckEdge": 9.94
+    },
+    {
+     "draft": 20.0,
+     "disp": 218677.0,
+     "fan": 35.1,
+     "deckEdge": 8.76
+    }
+   ]
+  },
+  {
+   "trim": 0.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 18335.0,
+     "fan": null,
+     "deckEdge": 69.47
+    },
+    {
+     "draft": 2.5,
+     "disp": 23226.0,
+     "fan": null,
+     "deckEdge": 65.25
+    },
+    {
+     "draft": 3.0,
+     "disp": 28188.0,
+     "fan": null,
+     "deckEdge": 61.37
+    },
+    {
+     "draft": 3.5,
+     "disp": 33212.0,
+     "fan": null,
+     "deckEdge": 57.84
+    },
+    {
+     "draft": 4.0,
+     "disp": 38288.0,
+     "fan": null,
+     "deckEdge": 54.59
+    },
+    {
+     "draft": 4.5,
+     "disp": 43409.0,
+     "fan": null,
+     "deckEdge": 51.66
+    },
+    {
+     "draft": 5.0,
+     "disp": 48570.0,
+     "fan": null,
+     "deckEdge": 48.97
+    },
+    {
+     "draft": 5.5,
+     "disp": 53767.0,
+     "fan": null,
+     "deckEdge": 46.54
+    },
+    {
+     "draft": 6.0,
+     "disp": 58998.0,
+     "fan": null,
+     "deckEdge": 44.33
+    },
+    {
+     "draft": 6.5,
+     "disp": 64261.0,
+     "fan": null,
+     "deckEdge": 42.29
+    },
+    {
+     "draft": 7.0,
+     "disp": 69555.0,
+     "fan": null,
+     "deckEdge": 40.41
+    },
+    {
+     "draft": 7.5,
+     "disp": 74879.0,
+     "fan": null,
+     "deckEdge": 38.67
+    },
+    {
+     "draft": 8.0,
+     "disp": 80231.0,
+     "fan": null,
+     "deckEdge": 37.03
+    },
+    {
+     "draft": 8.5,
+     "disp": 85613.0,
+     "fan": null,
+     "deckEdge": 35.49
+    },
+    {
+     "draft": 9.0,
+     "disp": 91022.0,
+     "fan": null,
+     "deckEdge": 34.04
+    },
+    {
+     "draft": 9.5,
+     "disp": 96461.0,
+     "fan": null,
+     "deckEdge": 32.67
+    },
+    {
+     "draft": 10.0,
+     "disp": 101931.0,
+     "fan": null,
+     "deckEdge": 31.36
+    },
+    {
+     "draft": 10.5,
+     "disp": 107429.0,
+     "fan": null,
+     "deckEdge": 30.12
+    },
+    {
+     "draft": 11.0,
+     "disp": 112969.0,
+     "fan": null,
+     "deckEdge": 28.95
+    },
+    {
+     "draft": 11.5,
+     "disp": 118547.0,
+     "fan": 78.66,
+     "deckEdge": 27.82
+    },
+    {
+     "draft": 12.0,
+     "disp": 124165.0,
+     "fan": 75.86,
+     "deckEdge": 26.73
+    },
+    {
+     "draft": 12.5,
+     "disp": 129823.0,
+     "fan": 73.18,
+     "deckEdge": 25.66
+    },
+    {
+     "draft": 13.0,
+     "disp": 135514.0,
+     "fan": 70.59,
+     "deckEdge": 24.6
+    },
+    {
+     "draft": 13.5,
+     "disp": 141262.0,
+     "fan": 67.97,
+     "deckEdge": 23.54
+    },
+    {
+     "draft": 14.0,
+     "disp": 147057.0,
+     "fan": 65.31,
+     "deckEdge": 22.44
+    },
+    {
+     "draft": 14.5,
+     "disp": 152883.0,
+     "fan": 62.63,
+     "deckEdge": 21.34
+    },
+    {
+     "draft": 15.0,
+     "disp": 158748.0,
+     "fan": 59.95,
+     "deckEdge": 20.24
+    },
+    {
+     "draft": 15.5,
+     "disp": 164652.0,
+     "fan": 57.28,
+     "deckEdge": 19.13
+    },
+    {
+     "draft": 16.0,
+     "disp": 170589.0,
+     "fan": 54.67,
+     "deckEdge": 18.01
+    },
+    {
+     "draft": 16.5,
+     "disp": 176553.0,
+     "fan": 52.1,
+     "deckEdge": 16.85
+    },
+    {
+     "draft": 17.0,
+     "disp": 182538.0,
+     "fan": 49.6,
+     "deckEdge": 15.71
+    },
+    {
+     "draft": 17.5,
+     "disp": 188538.0,
+     "fan": 47.19,
+     "deckEdge": 14.57
+    },
+    {
+     "draft": 18.0,
+     "disp": 194545.0,
+     "fan": 44.88,
+     "deckEdge": 13.42
+    },
+    {
+     "draft": 18.5,
+     "disp": 200558.0,
+     "fan": 42.62,
+     "deckEdge": 12.26
+    },
+    {
+     "draft": 19.0,
+     "disp": 206576.0,
+     "fan": 40.42,
+     "deckEdge": 11.09
+    },
+    {
+     "draft": 19.5,
+     "disp": 212599.0,
+     "fan": 38.15,
+     "deckEdge": 9.94
+    },
+    {
+     "draft": 20.0,
+     "disp": 218628.0,
+     "fan": 35.87,
+     "deckEdge": 8.76
+    }
+   ]
+  },
+  {
+   "trim": 0.5,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 18556.0,
+     "fan": null,
+     "deckEdge": 69.46
+    },
+    {
+     "draft": 2.5,
+     "disp": 23449.0,
+     "fan": null,
+     "deckEdge": 65.23
+    },
+    {
+     "draft": 3.0,
+     "disp": 28414.0,
+     "fan": null,
+     "deckEdge": 61.34
+    },
+    {
+     "draft": 3.5,
+     "disp": 33440.0,
+     "fan": null,
+     "deckEdge": 57.81
+    },
+    {
+     "draft": 4.0,
+     "disp": 38517.0,
+     "fan": null,
+     "deckEdge": 54.55
+    },
+    {
+     "draft": 4.5,
+     "disp": 43640.0,
+     "fan": null,
+     "deckEdge": 51.63
+    },
+    {
+     "draft": 5.0,
+     "disp": 48802.0,
+     "fan": null,
+     "deckEdge": 48.93
+    },
+    {
+     "draft": 5.5,
+     "disp": 53999.0,
+     "fan": null,
+     "deckEdge": 46.49
+    },
+    {
+     "draft": 6.0,
+     "disp": 59228.0,
+     "fan": null,
+     "deckEdge": 44.29
+    },
+    {
+     "draft": 6.5,
+     "disp": 64489.0,
+     "fan": null,
+     "deckEdge": 42.24
+    },
+    {
+     "draft": 7.0,
+     "disp": 69779.0,
+     "fan": null,
+     "deckEdge": 40.37
+    },
+    {
+     "draft": 7.5,
+     "disp": 75099.0,
+     "fan": null,
+     "deckEdge": 38.63
+    },
+    {
+     "draft": 8.0,
+     "disp": 80446.0,
+     "fan": null,
+     "deckEdge": 37.0
+    },
+    {
+     "draft": 8.5,
+     "disp": 85821.0,
+     "fan": null,
+     "deckEdge": 35.46
+    },
+    {
+     "draft": 9.0,
+     "disp": 91224.0,
+     "fan": null,
+     "deckEdge": 34.02
+    },
+    {
+     "draft": 9.5,
+     "disp": 96654.0,
+     "fan": null,
+     "deckEdge": 32.64
+    },
+    {
+     "draft": 10.0,
+     "disp": 102113.0,
+     "fan": null,
+     "deckEdge": 31.34
+    },
+    {
+     "draft": 10.5,
+     "disp": 107597.0,
+     "fan": null,
+     "deckEdge": 30.11
+    },
+    {
+     "draft": 11.0,
+     "disp": 113122.0,
+     "fan": null,
+     "deckEdge": 28.94
+    },
+    {
+     "draft": 11.5,
+     "disp": 118685.0,
+     "fan": 79.4,
+     "deckEdge": 27.82
+    },
+    {
+     "draft": 12.0,
+     "disp": 124286.0,
+     "fan": 76.59,
+     "deckEdge": 26.72
+    },
+    {
+     "draft": 12.5,
+     "disp": 129924.0,
+     "fan": 73.89,
+     "deckEdge": 25.66
+    },
+    {
+     "draft": 13.0,
+     "disp": 135598.0,
+     "fan": 71.29,
+     "deckEdge": 24.6
+    },
+    {
+     "draft": 13.5,
+     "disp": 141313.0,
+     "fan": 68.71,
+     "deckEdge": 23.55
+    },
+    {
+     "draft": 14.0,
+     "disp": 147088.0,
+     "fan": 66.08,
+     "deckEdge": 22.45
+    },
+    {
+     "draft": 14.5,
+     "disp": 152897.0,
+     "fan": 63.43,
+     "deckEdge": 21.35
+    },
+    {
+     "draft": 15.0,
+     "disp": 158743.0,
+     "fan": 60.77,
+     "deckEdge": 20.25
+    },
+    {
+     "draft": 15.5,
+     "disp": 164628.0,
+     "fan": 58.11,
+     "deckEdge": 19.14
+    },
+    {
+     "draft": 16.0,
+     "disp": 170550.0,
+     "fan": 55.5,
+     "deckEdge": 18.02
+    },
+    {
+     "draft": 16.5,
+     "disp": 176504.0,
+     "fan": 52.93,
+     "deckEdge": 16.86
+    },
+    {
+     "draft": 17.0,
+     "disp": 182482.0,
+     "fan": 50.42,
+     "deckEdge": 15.72
+    },
+    {
+     "draft": 17.5,
+     "disp": 188479.0,
+     "fan": 47.99,
+     "deckEdge": 14.58
+    },
+    {
+     "draft": 18.0,
+     "disp": 194488.0,
+     "fan": 45.67,
+     "deckEdge": 13.43
+    },
+    {
+     "draft": 18.5,
+     "disp": 200503.0,
+     "fan": 43.4,
+     "deckEdge": 12.26
+    },
+    {
+     "draft": 19.0,
+     "disp": 206523.0,
+     "fan": 41.18,
+     "deckEdge": 11.09
+    },
+    {
+     "draft": 19.5,
+     "disp": 212549.0,
+     "fan": 38.94,
+     "deckEdge": 9.94
+    },
+    {
+     "draft": 20.0,
+     "disp": 218582.0,
+     "fan": 36.66,
+     "deckEdge": 8.76
+    }
+   ]
+  },
+  {
+   "trim": 1.0,
+   "rows": [
+    {
+     "draft": 2.0,
+     "disp": 18787.0,
+     "fan": null,
+     "deckEdge": 69.49
+    },
+    {
+     "draft": 2.5,
+     "disp": 23682.0,
+     "fan": null,
+     "deckEdge": 65.24
+    },
+    {
+     "draft": 3.0,
+     "disp": 28648.0,
+     "fan": null,
+     "deckEdge": 61.34
+    },
+    {
+     "draft": 3.5,
+     "disp": 33674.0,
+     "fan": null,
+     "deckEdge": 57.79
+    },
+    {
+     "draft": 4.0,
+     "disp": 38753.0,
+     "fan": null,
+     "deckEdge": 54.53
+    },
+    {
+     "draft": 4.5,
+     "disp": 43876.0,
+     "fan": null,
+     "deckEdge": 51.6
+    },
+    {
+     "draft": 5.0,
+     "disp": 49038.0,
+     "fan": null,
+     "deckEdge": 48.91
+    },
+    {
+     "draft": 5.5,
+     "disp": 54234.0,
+     "fan": null,
+     "deckEdge": 46.46
+    },
+    {
+     "draft": 6.0,
+     "disp": 59462.0,
+     "fan": null,
+     "deckEdge": 44.25
+    },
+    {
+     "draft": 6.5,
+     "disp": 64720.0,
+     "fan": null,
+     "deckEdge": 42.21
+    },
+    {
+     "draft": 7.0,
+     "disp": 70008.0,
+     "fan": null,
+     "deckEdge": 40.34
+    },
+    {
+     "draft": 7.5,
+     "disp": 75323.0,
+     "fan": null,
+     "deckEdge": 38.6
+    },
+    {
+     "draft": 8.0,
+     "disp": 80665.0,
+     "fan": null,
+     "deckEdge": 36.97
+    },
+    {
+     "draft": 8.5,
+     "disp": 86034.0,
+     "fan": null,
+     "deckEdge": 35.44
+    },
+    {
+     "draft": 9.0,
+     "disp": 91429.0,
+     "fan": null,
+     "deckEdge": 34.0
+    },
+    {
+     "draft": 9.5,
+     "disp": 96851.0,
+     "fan": null,
+     "deckEdge": 32.63
+    },
+    {
+     "draft": 10.0,
+     "disp": 102300.0,
+     "fan": null,
+     "deckEdge": 31.33
+    },
+    {
+     "draft": 10.5,
+     "disp": 107776.0,
+     "fan": null,
+     "deckEdge": 30.1
+    },
+    {
+     "draft": 11.0,
+     "disp": 113282.0,
+     "fan": null,
+     "deckEdge": 28.93
+    },
+    {
+     "draft": 11.5,
+     "disp": 118829.0,
+     "fan": null,
+     "deckEdge": 27.81
+    },
+    {
+     "draft": 12.0,
+     "disp": 124411.0,
+     "fan": 77.33,
+     "deckEdge": 26.72
+    },
+    {
+     "draft": 12.5,
+     "disp": 130031.0,
+     "fan": 74.6,
+     "deckEdge": 25.66
+    },
+    {
+     "draft": 13.0,
+     "disp": 135691.0,
+     "fan": 71.98,
+     "deckEdge": 24.6
+    },
+    {
+     "draft": 13.5,
+     "disp": 141381.0,
+     "fan": 69.44,
+     "deckEdge": 23.55
+    },
+    {
+     "draft": 14.0,
+     "disp": 147126.0,
+     "fan": 66.85,
+     "deckEdge": 22.45
+    },
+    {
+     "draft": 14.5,
+     "disp": 152920.0,
+     "fan": 64.22,
+     "deckEdge": 21.35
+    },
+    {
+     "draft": 15.0,
+     "disp": 158745.0,
+     "fan": 61.58,
+     "deckEdge": 20.25
+    },
+    {
+     "draft": 15.5,
+     "disp": 164611.0,
+     "fan": 58.94,
+     "deckEdge": 19.15
+    },
+    {
+     "draft": 16.0,
+     "disp": 170518.0,
+     "fan": 56.33,
+     "deckEdge": 18.03
+    },
+    {
+     "draft": 16.5,
+     "disp": 176460.0,
+     "fan": 53.76,
+     "deckEdge": 16.87
+    },
+    {
+     "draft": 17.0,
+     "disp": 182430.0,
+     "fan": 51.24,
+     "deckEdge": 15.73
+    },
+    {
+     "draft": 17.5,
+     "disp": 188424.0,
+     "fan": 48.81,
+     "deckEdge": 14.59
+    },
+    {
+     "draft": 18.0,
+     "disp": 194432.0,
+     "fan": 46.46,
+     "deckEdge": 13.43
+    },
+    {
+     "draft": 18.5,
+     "disp": 200449.0,
+     "fan": 44.19,
+     "deckEdge": 12.26
+    },
+    {
+     "draft": 19.0,
+     "disp": 206472.0,
+     "fan": 41.96,
+     "deckEdge": 11.09
+    },
+    {
+     "draft": 19.5,
+     "disp": 212501.0,
+     "fan": 39.75,
+     "deckEdge": 9.94
+    },
+    {
+     "draft": 20.0,
+     "disp": 218538.0,
+     "fan": 37.46,
+     "deckEdge": 8.75
+    }
+   ]
+  }
+ ]
+}

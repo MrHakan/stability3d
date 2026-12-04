@@ -1,0 +1,137 @@
+// Results panel: summary card, IMO criteria, strength summary, status sentences, booklet comparison.
+
+import { describe } from '../edu/sentences.js';
+import { bookletResult } from '../engine/presets.js';
+
+const f = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+function stat(label, value, unit = '', cls = '') {
+  return `<div class="stat ${cls}"><span class="stat-label">${label}</span><span class="stat-value">${value}<small>${unit}</small></span></div>`;
+}
+
+export function renderSummary(root, result) {
+  const fl = result.wave ? { ...result.float, ...waveDrafts(result) } : result.float;
+  const st = result.stability;
+  const trim = fl.trim;
+  const trimText = Math.abs(trim) < 0.005 ? 'even keel' : `${f(Math.abs(trim))} m by ${trim < 0 ? 'stern' : 'head'}`;
+  const list = result.list;
+  const listText = Math.abs(list) < 0.05 ? 'upright' : `${f(Math.abs(list), 1)}° ${list > 0 ? 'stbd' : 'port'}`;
+  const hw = result.heavyWeather;
+  root.innerHTML = `
+    <div class="stat-grid">
+      ${stat('Displacement', f(fl.displacement, 0), ' t')}
+      ${stat('Deadweight', f(fl.deadweight, 0), ' t')}
+      ${stat('Draft fwd', f(fl.draftFwd), ' m', hw.ok ? '' : 'is-warn')}
+      ${stat('Draft mid', f(fl.draftMid), ' m')}
+      ${stat('Draft aft', f(fl.draftAft), ' m')}
+      ${stat('Trim', trimText, '', result.float.trimOutsideTables ? 'is-warn' : '')}
+      ${stat('GoM', f(st.gom), ' m', st.gom < st.minGM || st.gom < 0.15 ? 'is-err' : '')}
+      ${stat('List', listText, '', Math.abs(list) >= 5 ? 'is-err' : Math.abs(list) >= 0.5 ? 'is-warn' : '')}
+      ${stat('KG / KGo', `${f(st.kg)} / ${f(st.kgo)}`, ' m')}
+      ${stat('Min GoM (booklet)', f(st.minGM), ' m')}
+      ${stat('Propeller immersion', f(result.propellerImmersion, 0), ' %', result.propellerImmersion < 100 ? 'is-warn' : '')}
+      ${stat('Fwd draft vs 5.356 m', hw.ok ? 'OK' : 'Below', '', hw.ok ? 'is-ok' : 'is-warn')}
+    </div>
+    ${result.wave ? `<p class="note">Drafts on the wave: ${result.wave.mode === 'hog' ? 'crest' : 'trough'} amidships, λ ${f(result.wave.length, 0)} m, H ${f(result.wave.height, 1)} m. Displacement kept to ${f(result.wave.conservation.displacement * 100, 3)} %, LCG to ${f(result.wave.conservation.lcg, 3)} m.</p>` : ''}`;
+}
+
+function waveDrafts(result) {
+  const w = result.wave;
+  // Drafts at the perpendiculars from the moulded draft amidships and the wave trim (still-water keel offset kept).
+  const keel = result.float.draftMid - result.float.draftMoulded;
+  return {
+    draftMid: w.draftMoulded + keel,
+    draftFwd: w.draftMoulded + keel + w.trim / 2,
+    draftAft: w.draftMoulded + keel - w.trim / 2,
+    trim: w.trim,
+  };
+}
+
+export function renderCriteria(root, result) {
+  const st = result.stability;
+  const rows = st.criteria
+    .map((c) => {
+      const d = c.unit === '°' ? 1 : 3;
+      return `<tr class="${c.pass ? 'pass' : 'fail'}">
+        <th scope="row">${esc(c.label)}</th>
+        <td>${f(c.value, d)} <small>${c.unit}</small></td>
+        <td>≥ ${f(c.min, c.unit === '°' ? 0 : 3)}</td>
+        <td><span class="pill ${c.pass ? 'pill-ok' : 'pill-err'}">${c.pass ? 'Pass' : 'Fail'}</span></td>
+      </tr>`;
+    })
+    .join('');
+  const gmOk = st.gom >= st.minGM;
+  root.innerHTML = `<table class="crit-table">
+    <thead><tr><th scope="col">Criterion</th><th scope="col">Value</th><th scope="col">Required</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead>
+    <tbody>${rows}
+      <tr class="${gmOk ? 'pass' : 'fail'}"><th scope="row">GoM vs booklet minimum</th><td>${f(st.gom, 3)} <small>m</small></td><td>≥ ${f(st.minGM, 3)}</td>
+      <td><span class="pill ${gmOk ? 'pill-ok' : 'pill-err'}">${gmOk ? 'Pass' : 'Fail'}</span></td></tr>
+    </tbody></table>
+    <p class="note">Flooding angle ${st.floodAngle >= 90 ? 'not reached below 90°' : `${f(st.floodAngle, 1)}°`} (pump-room fan opening). FSM correction GGo ${f(st.ggo, 3)} m.</p>`;
+}
+
+export function renderStrength(root, result, limits = 'sea') {
+  const src = result.wave ?? result.strength;
+  const key = limits === 'port' ? 'Port' : 'Sea';
+  let bm = null;
+  let sf = null;
+  for (const p of src.points) {
+    if (!bm || p[`bmPct${key}`] > bm[`bmPct${key}`]) bm = p;
+    if (p[`sfPct${key}`] != null && (!sf || p[`sfPct${key}`] > sf[`sfPct${key}`])) sf = p;
+  }
+  const cls = (pct) => (pct >= 100 ? 'is-err' : pct >= 90 ? 'is-warn' : 'is-ok');
+  const closure = result.strength.closure;
+  root.innerHTML = `
+    <div class="bar-stat ${cls(bm[`bmPct${key}`])}">
+      <div class="bar-head"><span>Bending moment</span><strong>${f(bm[`bmPct${key}`], 0)} %</strong></div>
+      <div class="bar"><i style="width:${Math.min(100, bm[`bmPct${key}`]).toFixed(1)}%"></i></div>
+      <div class="bar-foot">${f(Math.abs(bm.bm), 0)} t·m ${bm.bm >= 0 ? 'hogging' : 'sagging'} at Fr ${bm.frame}</div>
+    </div>
+    <div class="bar-stat ${cls(sf[`sfPct${key}`])}">
+      <div class="bar-head"><span>Shear force</span><strong>${f(sf[`sfPct${key}`], 0)} %</strong></div>
+      <div class="bar"><i style="width:${Math.min(100, sf[`sfPct${key}`]).toFixed(1)}%"></i></div>
+      <div class="bar-foot">${f(Math.abs(sf.sf), 0)} t at Fr ${sf.frame}</div>
+    </div>
+    <p class="note">${limits === 'port' ? 'Harbour' : 'Seagoing'} permissible values${result.wave ? ' plus the IACS UR S11 wave load (design envelope)' : ''}. Closing error before correction: SF ${f(closure.sf, 1)} t, BM ${f(closure.bm, 0)} t·m.</p>`;
+}
+
+export function renderSentences(root, result, limits, onTopic) {
+  const items = describe(result, limits);
+  root.innerHTML = items
+    .map(
+      (s) => `<li class="sentence is-${s.level}">${esc(s.text)}${s.topic ? ` <button class="link-btn" data-topic="${s.topic}">Why?</button>` : ''}</li>`,
+    )
+    .join('');
+  root.querySelectorAll('[data-topic]').forEach((b) => b.addEventListener('click', () => onTopic(b.dataset.topic)));
+}
+
+/** When a booklet condition is loaded unchanged, show the printed results next to ours. */
+export function renderBookletCompare(root, result, record, unchanged) {
+  if (!record || !unchanged || !record.result) {
+    root.innerHTML = '';
+    return;
+  }
+  const b = bookletResult(record);
+  const fl = result.float;
+  const pts = result.strength.points;
+  const ext = (k, sign) => pts.reduce((m, p) => (sign > 0 ? Math.max(m, p[k]) : Math.min(m, p[k])), 0);
+  const rows = [
+    ['Displacement (t)', b.displacement, fl.displacement, 0],
+    ['Draft fwd (m)', b.draftFwd, fl.draftFwd, 3],
+    ['Draft aft (m)', b.draftAft, fl.draftAft, 3],
+    ['Trim (m)', b.trim, fl.trim, 3],
+    ['GoM (m)', b.gom, result.stability.gom, 3],
+    ['Max SF + (t)', b.sfMax, ext('sf', 1), 0],
+    ['Max SF − (t)', b.sfMin, ext('sf', -1), 0],
+    ['Max BM hog (t·m)', b.bmMax, ext('bm', 1), 0],
+    ['Max BM sag (t·m)', b.bmMin, ext('bm', -1), 0],
+  ];
+  root.innerHTML = `<details class="compare"><summary>Booklet vs simulator (at the check frames)</summary>
+    <table class="crit-table"><thead><tr><th scope="col"></th><th scope="col">Booklet</th><th scope="col">Here</th></tr></thead><tbody>
+    ${rows
+      .filter((r) => Number.isFinite(r[1]))
+      .map(([l, a, c, d]) => `<tr><th scope="row">${l}</th><td>${f(a, d)}</td><td>${f(c, d)}</td></tr>`)
+      .join('')}
+    </tbody></table></details>`;
+}

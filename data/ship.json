@@ -1,0 +1,32 @@
+{
+ "name": "156k DWT reference tanker",
+ "type": "crude oil tanker",
+ "loa": 274.5,
+ "lbp": 264.0,
+ "breadth": 48.0,
+ "depth": 23.7,
+ "designDraft": 16.0,
+ "scantlingDraft": 17.0,
+ "summerDraftExt": 17.019,
+ "seaWater": 1.025,
+ "midship": {
+  "fromAP": 132.0
+ },
+ "signs": {
+  "x": "from midship, aft negative",
+  "trim": "negative by the stern",
+  "tcg": "port negative",
+  "bm": "hogging positive"
+ },
+ "heavyWeatherMinForeDraft": 5.356,
+ "strengthSplitFrames": [
+  54
+ ],
+ "maxCargoDensity": 1.025,
+ "propeller": {
+  "source": "booklet 6.7 propeller immersion: I/D = (Da - trimStern*La/LBP - (H - Dp/2)) / Dp * 100",
+  "diameter": 8.2,
+  "tipFromAP": 4.87,
+  "shaftAboveBL": 4.5
+ }
+}

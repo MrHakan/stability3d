@@ -1,0 +1,90 @@
+{
+ "salt": "stability3d-guard-v1:",
+ "note": "SHA-256 of normalised identifiers that must never appear in this repository (vessel, yard, owner, document codes). Plain text is intentionally not stored.",
+ "hashes": [
+  {
+   "words": 1,
+   "hash": "2c4248879363d77a822ed26fb0cd7b19e84f05eef84535d6872e14c5c4b30ae6"
+  },
+  {
+   "words": 1,
+   "hash": "e50dd21ef1c9d17daa6713b08cc475dab651dc55b967d293d7bc7f1fac59f0c9"
+  },
+  {
+   "words": 1,
+   "hash": "07860c5d791968a8a644fc861e9b8428a65a0137aefb237ab2134aa457600940"
+  },
+  {
+   "words": 2,
+   "hash": "46277ff1fee09bfdbb2904398c0b13f25e028ee851f404cb9b2cf5c3345ffe74"
+  },
+  {
+   "words": 1,
+   "hash": "1cae15b9b3ebfa839c460a789841dd34c9f506dd92be5da4d4d1d81c7da24794"
+  },
+  {
+   "words": 1,
+   "hash": "fddf0f931bab36f21fd2ef4cbb20e3f4c19171fc86f135e7562177af1cdc0534"
+  },
+  {
+   "words": 1,
+   "hash": "da429f632b7b34d69ea060579fe756341baa02e5b560ff7cf7eca8325be61db8"
+  },
+  {
+   "words": 1,
+   "hash": "04675b7282ad88f38700855128d0c9d301d3ff8cd828ffdd6057d15130409710"
+  },
+  {
+   "words": 1,
+   "hash": "03d3fa9824ef48ea63c8da8df3627198e8296588ce4097ed0e504a45ad538f45"
+  },
+  {
+   "words": 1,
+   "hash": "b89f925370cb3b2392388cf5b01e8a40ed53893870b40c02f34aee37eba5142a"
+  },
+  {
+   "words": 1,
+   "hash": "7ac464b71bb26d9d9dd41874ec3831ec2bd32a758caf5de252b0bde04c6e7573"
+  },
+  {
+   "words": 1,
+   "hash": "7a143515e013213fb8142725baf8381f9a21b98a07bedea492e8ada94c3aae1e"
+  },
+  {
+   "words": 1,
+   "hash": "6456a659cad2893a4c9b20555413bf9269630fc50ca4bfb29bab188a18937cb3"
+  },
+  {
+   "words": 1,
+   "hash": "7a43ddf3a1956a580de56f020ad55cb53d027fd6f24215b0610466877c493234"
+  },
+  {
+   "words": 1,
+   "hash": "e712e55e649f69502d216b8e6efb2ed27217de17409429dea9ae0c2342a07e4d"
+  },
+  {
+   "words": 2,
+   "hash": "e4317c802a9ea7e1487e2633311d08e2639d53a2037e33e5cc55cb1a5f7c324d"
+  },
+  {
+   "words": 1,
+   "hash": "e88cac40e51c72cb638523324b9ea8193af6a223907eb477cbf2671cbdd4db8d"
+  },
+  {
+   "words": 2,
+   "hash": "1d43144ad200364729e76dd2d020cae91cb28903067bb710d63f95efd60e10f9"
+  },
+  {
+   "words": 1,
+   "hash": "a3e908030d9dc8f0dad487a7e23a7764d8a41b4a53d813e0335eaebcc613731f"
+  },
+  {
+   "words": 1,
+   "hash": "d68fa5b0d81babbe97d7a4079a08ebb56d2badaaeacbe23fcfe00928b7f575ae"
+  },
+  {
+   "words": 1,
+   "hash": "3149232f84244d8da82c43104bde7cd661e57eebcf2d239bf4aab575135860bd"
+  }
+ ]
+}

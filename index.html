@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stability 3D — Tanker Stability &amp; Longitudinal Strength Simulator</title>
+  <meta name="description" content="Offline educational simulator for intact stability and longitudinal strength of a 156k DWT reference tanker: drafts, trim, GoM, GZ and IMO criteria, shear force and bending moment, hogging and sagging waves in 3D.">
+  <meta name="theme-color" content="#0b0e14">
+  <meta name="color-scheme" content="dark">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.min.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#results">Skip to results</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="./assets/icons/icon.svg" alt="" width="28" height="28">
+      <div class="brand-text">
+        <span class="brand-name">Stability 3D</span>
+        <span class="brand-sub">156k DWT reference tanker</span>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Mode">
+      <button class="mode-tab" role="tab" id="tab-sim" data-mode="sim" aria-selected="true" aria-controls="view-sim">Simulator</button>
+      <button class="mode-tab" role="tab" id="tab-learn" data-mode="learn" aria-selected="false" aria-controls="view-learn">Learn</button>
+      <button class="mode-tab" role="tab" id="tab-quiz" data-mode="quiz" aria-selected="false" aria-controls="view-quiz">Quiz</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span class="offline-badge" id="offline-badge" hidden>Offline ready</span>
+      <button class="btn btn-ghost" id="update-btn" hidden>Update available — reload</button>
+      <button class="icon-btn" id="about-btn" aria-label="About this simulator" title="About">i</button>
+    </div>
+  </header>
+
+  <main id="view-sim" class="view view-sim" role="tabpanel" aria-labelledby="tab-sim">
+    <!-- Left: loading panel -->
+    <aside class="panel panel-loading" aria-label="Loading">
+      <div class="panel-head">
+        <h2>Loading <button class="help-btn" data-help="loading" aria-label="Help: loading">?</button></h2>
+      </div>
+
+      <label class="field">
+        <span>Condition</span>
+        <select id="preset-select"></select>
+      </label>
+      <div class="row gap">
+        <button class="btn" id="reset-btn" title="Reload the selected condition">Reset</button>
+        <button class="btn" id="empty-btn" title="Empty every tank">Empty all</button>
+        <label class="check" title="Use the maximum free-surface moment for every slack tank">
+          <input type="checkbox" id="fsm-max"> Max FSM
+        </label>
+      </div>
+
+      <div class="plan-wrap">
+        <svg id="tank-plan" class="tank-plan" role="img" aria-label="Tank plan, plan view; click a tank to edit it"></svg>
+      </div>
+
+      <div class="scenario-list" aria-label="Loading mistakes">
+        <span class="label">Try a loading mistake</span>
+        <div class="chips" id="scenario-chips"></div>
+      </div>
+
+      <div id="tank-groups" class="tank-groups"></div>
+    </aside>
+
+    <!-- Centre: 3D stage + charts -->
+    <section class="stage" aria-label="3D view and charts">
+      <div class="scene-wrap" id="scene-wrap">
+        <canvas id="scene" aria-label="3D view of the ship on the water" role="img"></canvas>
+        <div class="scene-hud">
+          <div class="seg" role="radiogroup" aria-label="Sea state">
+            <button class="seg-btn" role="radio" data-wave="still" aria-checked="true">Still water</button>
+            <button class="seg-btn" role="radio" data-wave="hog" aria-checked="false">Wave crest amidships</button>
+            <button class="seg-btn" role="radio" data-wave="sag" aria-checked="false">Wave trough amidships</button>
+          </div>
+          <div class="seg" role="radiogroup" aria-label="Hull colouring">
+            <button class="seg-btn" role="radio" data-heat="bm" aria-checked="true">BM / allowable</button>
+            <button class="seg-btn" role="radio" data-heat="sf" aria-checked="false">SF / allowable</button>
+            <button class="seg-btn" role="radio" data-heat="none" aria-checked="false">Plain</button>
+          </div>
+        </div>
+        <div class="scene-controls">
+          <label class="slider"><span>Deflection ×<output id="exag-out">25</output></span>
+            <input type="range" id="exag" min="0" max="150" step="5" value="25"></label>
+          <label class="slider"><span>Wave length <output id="wl-out">264</output> m</span>
+            <input type="range" id="wave-length" min="100" max="500" step="2" value="264"></label>
+          <label class="slider"><span>Wave height <output id="wh-out">13.2</output> m</span>
+            <input type="range" id="wave-height" min="0" max="20" step="0.2" value="13.2"></label>
+          <label class="slider"><span>Crest position <output id="cx-out">0</output> m</span>
+            <input type="range" id="crest-x" min="-132" max="132" step="2" value="0"></label>
+        </div>
+        <div class="legend" id="heat-legend" aria-hidden="true">
+          <span>0 %</span><i class="legend-bar"></i><span>100 %+</span>
+        </div>
+        <div class="fps" id="fps" aria-hidden="true"></div>
+      </div>
+
+      <div class="charts">
+        <div class="chart-tabs" role="tablist" aria-label="Charts">
+          <button class="chart-tab" role="tab" data-chart="strength" aria-selected="true">Shear &amp; bending</button>
+          <button class="chart-tab" role="tab" data-chart="loads" aria-selected="false">Weight &amp; buoyancy</button>
+          <button class="chart-tab" role="tab" data-chart="gz" aria-selected="false">GZ curve</button>
+          <button class="chart-tab" role="tab" data-chart="points" aria-selected="false">Check points</button>
+          <span class="spacer"></span>
+          <div class="seg seg-small" role="radiogroup" aria-label="Limits">
+            <button class="seg-btn" role="radio" data-limits="sea" aria-checked="true">At sea</button>
+            <button class="seg-btn" role="radio" data-limits="port" aria-checked="false">In port</button>
+          </div>
+          <button class="help-btn" id="chart-help" data-help="strength" aria-label="Help: this chart">?</button>
+        </div>
+        <div class="chart-body">
+          <canvas id="chart" class="chart-canvas" role="img" aria-label="Chart"></canvas>
+          <div id="points-table" class="points-table" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: results -->
+    <aside class="panel panel-results" id="results" aria-label="Results" tabindex="-1">
+      <div class="panel-head">
+        <h2>Results <button class="help-btn" data-help="hydrostatics" aria-label="Help: drafts and trim">?</button></h2>
+      </div>
+      <div id="summary" class="summary" aria-live="polite"></div>
+
+      <h3>IMO intact stability <button class="help-btn" data-help="stability" aria-label="Help: stability criteria">?</button></h3>
+      <div id="criteria" class="criteria"></div>
+
+      <h3>Longitudinal strength <button class="help-btn" data-help="strength" aria-label="Help: shear force and bending moment">?</button></h3>
+      <div id="strength-summary" class="strength-summary"></div>
+
+      <h3>What is happening</h3>
+      <ul id="sentences" class="sentences" aria-live="polite"></ul>
+
+      <div id="booklet-compare" class="booklet-compare"></div>
+    </aside>
+  </main>
+
+  <main id="view-learn" class="view view-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
+    <nav class="learn-toc" id="learn-toc" aria-label="Topics"></nav>
+    <article class="learn-article" id="learn-article"></article>
+  </main>
+
+  <main id="view-quiz" class="view view-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+    <section class="quiz-card" id="quiz-card" aria-live="polite"></section>
+  </main>
+
+  <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+    <form method="dialog" class="help-inner">
+      <header><h2 id="help-title"></h2><button class="icon-btn" value="close" aria-label="Close">×</button></header>
+      <div id="help-body" class="help-body"></div>
+      <footer><button class="btn btn-ghost" id="help-open-learn" value="learn">Open in Learn</button></footer>
+    </form>
+  </dialog>
+
+  <dialog id="about-dialog" class="help-dialog" aria-labelledby="about-title">
+    <form method="dialog" class="help-inner">
+      <header><h2 id="about-title">About Stability 3D</h2><button class="icon-btn" value="close" aria-label="Close">×</button></header>
+      <div class="help-body">
+        <p><strong>Educational use only. This is not an operational decision tool and not a class-approved loading computer.</strong></p>
+        <p>All ship data — hydrostatics, cross curves, Bonjean sections, tank tables, lightweight distribution, permissible still-water limits and the reference loading conditions — is taken as printed from the trim and stability booklet of a 156k DWT crude oil tanker. The vessel is not identified.</p>
+        <p>Every booklet loading condition is re-calculated by the simulator; the comparison is published in <a href="./docs/VALIDATION.md">docs/VALIDATION.md</a>.</p>
+        <p>Signs follow the booklet: longitudinal positions from midship, negative aft; trim negative by the stern; bending moment positive in hogging.</p>
+        <p id="about-version"></p>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="boot" class="boot" role="status">Loading ship data…</div>
+
+  <script type="module" src="./src/app/main.js"></script>
+</body>
+</html>

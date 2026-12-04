@@ -1,0 +1,193 @@
+// Browser flows (Playwright): start-up, editing, waves, charts, Learn, Quiz, help dialogs, offline.
+// Usage: npm run test:browser   (BROWSER_EXECUTABLE_PATH may point at a local Chromium)
+
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { serve } from '../tools/serve.mjs';
+
+const OUT = 'test-results';
+mkdirSync(OUT, { recursive: true });
+const server = await serve(0);
+const base = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch({
+  executablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+
+let failures = 0;
+const results = [];
+async function step(name, fn) {
+  try {
+    await fn();
+    results.push(`ok   ${name}`);
+  } catch (err) {
+    failures += 1;
+    results.push(`FAIL ${name}\n     ${err.message.split('\n')[0]}`);
+  }
+}
+const assert = (cond, msg) => {
+  if (!cond) throw new Error(msg);
+};
+
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+});
+const app = () => page.evaluate(() => {
+  const s = window.__stability3d;
+  return s && {
+    disp: s.result.float.displacement,
+    trim: s.result.float.trim,
+    gom: s.result.stability.gom,
+    list: s.result.list,
+    wave: s.result.wave && { mode: s.result.wave.mode, cons: s.result.wave.conservation },
+    preset: s.state.presetId,
+    midBm: s.result.strength.points.find((p) => p.frame === 68).bm,
+  };
+});
+
+await step('loads without errors and shows the default condition', async () => {
+  await page.goto(base);
+  await page.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  const s = await app();
+  assert(s.preset === 'typical-04', `default preset ${s.preset}`);
+  assert(Math.abs(s.disp - 78954) < 5, `displacement ${s.disp}`);
+  assert(await page.locator('#summary .stat').count() >= 10, 'summary card rendered');
+  assert(await page.locator('#criteria tbody tr').count() === 7, 'IMO criteria rows');
+  assert(await page.locator('#tank-plan .plan-tank').count() >= 28, 'tank plan has cargo and ballast tanks');
+  assert(!(await page.locator('#boot').count()), 'boot screen removed');
+  await page.screenshot({ path: `${OUT}/01-default.png` });
+});
+
+await step('3D scene renders', async () => {
+  await page.waitForFunction(() => window.__stability3d?.scene, null, { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  const fps = await page.evaluate(() => Number(document.querySelector('#scene').dataset.fps || 0));
+  assert(fps > 0, 'render loop running');
+  results.push(`     fps (software renderer) ${fps.toFixed(1)}`);
+});
+
+await step('preset menu loads the full-load condition', async () => {
+  await page.selectOption('#preset-select', 'typical-13');
+  await page.waitForTimeout(300);
+  const s = await app();
+  assert(Math.abs(s.disp - 170588.5) < 20, `displacement ${s.disp}`);
+  assert(s.midBm < 0, 'full load sags in still water');
+  assert(await page.locator('#booklet-compare details').count() === 1, 'booklet comparison shown for an unchanged preset');
+});
+
+await step('editing a tank changes the result and hides the booklet comparison', async () => {
+  const before = await app();
+  const slider = page.locator('#fill-no-1-c-o-t-p');
+  await slider.fill('20');
+  await slider.dispatchEvent('input');
+  await page.waitForTimeout(300);
+  const after = await app();
+  assert(after.disp < before.disp - 5000, `displacement ${before.disp} → ${after.disp}`);
+  assert(after.trim < before.trim, 'emptying a forward tank trims by the stern');
+  assert(await page.locator('#booklet-compare details').count() === 0, 'comparison hidden after editing');
+});
+
+await step('clicking a tank on the plan selects its row', async () => {
+  await page.locator('#tank-plan [data-id="no-3-w-b-t-s"]').click();
+  await page.waitForTimeout(200);
+  assert(await page.locator('.tank-row.selected[data-id="no-3-w-b-t-s"]').count() === 1, 'row selected');
+});
+
+await step('wave crest and trough balance keep W and LCG', async () => {
+  await page.click('[data-wave="hog"]');
+  await page.waitForTimeout(400);
+  let s = await app();
+  assert(s.wave?.mode === 'hog', 'hog mode');
+  assert(Math.abs(s.wave.cons.displacement) < 0.1 && Math.abs(s.wave.cons.lcg) < 0.1, 'conservation');
+  await page.click('[data-wave="sag"]');
+  await page.waitForTimeout(400);
+  s = await app();
+  assert(s.wave?.mode === 'sag', 'sag mode');
+  await page.screenshot({ path: `${OUT}/02-sag.png` });
+  await page.click('[data-wave="still"]');
+});
+
+await step('loading mistakes teach hogging, sagging and list', async () => {
+  await page.click('#scenario-chips .chip:has-text("Cargo amidships only")');
+  await page.waitForTimeout(300);
+  assert((await app()).midBm < 0, 'sagging');
+  await page.click('#scenario-chips .chip:has-text("Ends only")');
+  await page.waitForTimeout(300);
+  assert((await app()).midBm > 0, 'hogging');
+  await page.click('#scenario-chips .chip:has-text("One side only")');
+  await page.waitForTimeout(300);
+  assert(Math.abs((await app()).list) > 2, 'list');
+  assert(await page.locator('#sentences li').count() >= 3, 'status sentences');
+});
+
+await step('chart tabs and the check-point table', async () => {
+  for (const c of ['loads', 'gz', 'points', 'strength']) {
+    await page.click(`[data-chart="${c}"]`);
+    await page.waitForTimeout(150);
+  }
+  await page.click('[data-chart="points"]');
+  assert(await page.locator('#points-table tbody tr').count() === 15, '15 check frames');
+  await page.click('[data-limits="port"]');
+  assert(await page.locator('#points-table caption:has-text("harbour")').count() === 1, 'harbour limits');
+  await page.click('[data-limits="sea"]');
+  await page.click('[data-chart="strength"]');
+});
+
+await step('help dialog opens and links to Learn', async () => {
+  await page.click('.panel-results .help-btn[data-help="stability"]');
+  assert(await page.locator('#help-dialog[open]').count() === 1, 'dialog open');
+  assert((await page.locator('#help-body').innerText()).includes('0.055'), 'IMO criteria text');
+  await page.click('#help-open-learn');
+  await page.waitForTimeout(200);
+  assert(await page.locator('#view-learn:not([hidden])').count() === 1, 'Learn view shown');
+  assert(await page.locator('#view-sim[hidden]').count() === 1, 'simulator hidden');
+});
+
+await step('quiz asks, answers and loads the case', async () => {
+  await page.click('#tab-quiz');
+  await page.waitForSelector('.quiz-option');
+  await page.locator('.quiz-option').first().click();
+  assert(await page.locator('.quiz-explain').count() === 1, 'explanation shown');
+  assert((await page.locator('.quiz-score').innerText()).endsWith('/ 1'), 'score counted');
+  await page.click('[data-act="try"]');
+  await page.waitForTimeout(300);
+  assert(await page.locator('#view-sim:not([hidden])').count() === 1, 'back in the simulator');
+  assert((await app()).preset === 'quiz', 'quiz condition loaded');
+});
+
+await step('works offline after the first visit', async () => {
+  await page.goto(base);
+  await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready, null, { timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 15000 });
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  assert(Math.abs((await app()).disp - 78954) < 5, 'offline result');
+  await context.setOffline(false);
+});
+
+await step('narrow screen layout has no horizontal overflow', async () => {
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await phone.goto(base);
+  await phone.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await phone.screenshot({ path: `${OUT}/03-phone.png`, fullPage: false });
+  await phone.close();
+  assert(overflow <= 1, `horizontal overflow ${overflow}px`);
+});
+
+await step('no console errors', async () => {
+  assert(errors.length === 0, errors.join(' | '));
+});
+
+await browser.close();
+server.close();
+console.log(results.join('\n'));
+console.log(failures ? `${failures} browser check(s) failed` : 'browser: all checks passed');
+process.exit(failures ? 1 : 0);
