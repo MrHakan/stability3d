@@ -1,6 +1,6 @@
 // Loading panel: tank groups with fill sliders and density inputs.
 
-import { GROUP_LABELS, GROUP_ORDER, defaultSgFor } from '../app/store.js';
+import { CARGO_MAX_FILL, GROUP_LABELS, GROUP_ORDER, defaultSgFor, maxFillFor } from '../app/store.js';
 import { displayName } from './plan.js';
 
 const fmt = (v, d = 0) => v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -22,8 +22,10 @@ export function createTankPanel(root, model, store) {
 
     const all = document.createElement('div');
     all.className = 'group-all';
-    all.innerHTML = `<span>Set all</span>`;
-    for (const pct of [0, 50, 98, 100]) {
+    // Cargo tanks keep 2 % ullage, so their group offers no 100 % button.
+    const cargo = group === 'cargo';
+    all.innerHTML = cargo ? `<span>Set all <small>(max ${CARGO_MAX_FILL} %)</small></span>` : `<span>Set all</span>`;
+    for (const pct of cargo ? [0, 50, CARGO_MAX_FILL] : [0, 50, 98, 100]) {
       const b = document.createElement('button');
       b.className = 'chip';
       b.type = 'button';
@@ -42,7 +44,7 @@ export function createTankPanel(root, model, store) {
       const sliderId = `fill-${t.id}`;
       row.innerHTML = `
         <label class="tank-name" for="${sliderId}" title="${t.name}">${displayName(t)}</label>
-        <input class="tank-slider" id="${sliderId}" type="range" min="0" max="100" step="0.5" value="0" aria-describedby="${sliderId}-out">
+        <input class="tank-slider" id="${sliderId}" type="range" min="0" max="${maxFillFor(t)}" step="0.5" value="0" aria-describedby="${sliderId}-out"${t.group === 'cargo' ? ` title="Cargo tanks are filled to at most ${CARGO_MAX_FILL} %"` : ''}>
         <output class="tank-fill" id="${sliderId}-out">0 %</output>
         <label class="tank-sg" title="Specific gravity (t/m³)"><span class="sr-only">Density of ${displayName(t)} (t/m³)</span>
           <input type="number" min="0.6" max="1.6" step="0.001" inputmode="decimal" value="${defaultSgFor(t).toFixed(3)}">
