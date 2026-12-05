@@ -19,17 +19,17 @@ import { reportHtml } from '../ui/report.js';
 
 export const VERSION = '0.3.0';
 
-/** localStorage, or a throw-away map when it is blocked (private mode, file://). */
+/** localStorage, or a throw-away map when it is blocked (private mode, file://); `persistent` tells which. */
 function safeStorage() {
   try {
     const s = window.localStorage;
     const k = '__s3d_probe';
     s.setItem(k, '1');
     s.removeItem(k);
-    return s;
+    return { storage: s, persistent: true };
   } catch {
     const m = new Map();
-    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+    return { storage: { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }, persistent: false };
   }
 }
 
@@ -59,6 +59,11 @@ async function main() {
   let result = null;
   let scene = null;
   let pristine = true; // condition unchanged since the preset was loaded
+  let recordName = null; // name of an opened saved or shared condition
+  let recordClean = false; // …and the loading not changed since
+  store.on((_s, what) => {
+    if (what === 'condition' || what === 'fsmMode') recordClean = false;
+  });
 
   // ── Preset menu ───────────────────────────────────────────────────────
   const select = $('#preset-select');
@@ -84,8 +89,11 @@ async function main() {
     scn.append(o);
   }
   select.append(scn);
+  const known = (id) => conditions.some((c) => c.id === id) || SCENARIOS.some((s) => s.id === id);
   const choose = (id) => {
+    if (!known(id)) id = 'typical-04';
     pristine = true;
+    recordName = null;
     if (id.startsWith('scn-')) store.loadScenario(buildScenario(model, conditions, id));
     else store.loadPreset(id);
     select.value = id;
@@ -364,12 +372,13 @@ async function main() {
   document.querySelectorAll('.mode-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
   // ── Save, share and print ─────────────────────────────────────────────
-  const storage = safeStorage();
+  const { storage, persistent } = safeStorage();
   const fileStatus = $('#file-status');
   const say = (text) => {
     fileStatus.textContent = text;
   };
   const conditionName = () => {
+    if (recordName) return recordClean ? recordName : `${recordName} (edited)`;
     const opt = select.selectedOptions?.[0];
     const base = opt && select.value ? opt.textContent : 'Custom loading';
     return pristine ? base : `${base} (edited)`;
@@ -377,13 +386,15 @@ async function main() {
   function openRecord(rec, how) {
     let r;
     try {
-      r = restore(model, rec, conditions);
+      r = restore(model, rec, conditions, SCENARIOS.map((s) => s.id));
     } catch (err) {
       say(err.message);
       return false;
     }
     pristine = false;
     store.loadRecord(r);
+    recordName = r.name;
+    recordClean = true;
     select.value = r.presetId && [...select.options].some((o) => o.value === r.presetId) ? r.presetId : '';
     $('#fsm-max').checked = state.fsmMode === 'max';
     const notes = [];
@@ -427,7 +438,9 @@ async function main() {
     const name = $('#save-name').value.trim() || conditionName();
     try {
       saveRecord(storage, snapshot(state, name));
-      say(`Saved “${name}”.`);
+      recordName = name;
+      recordClean = true;
+      say(persistent ? `Saved “${name}”.` : `Saved “${name}” for this session only: browser storage is blocked, so it is lost when the page closes.`);
     } catch {
       say('Could not save: browser storage is full or blocked.');
     }
@@ -487,7 +500,7 @@ async function main() {
   // ── Start ─────────────────────────────────────────────────────────────
   const params = new URLSearchParams(location.search);
   const initial = params.get('condition') ?? 'typical-04';
-  choose(conditions.some((c) => c.id === initial) || initial.startsWith('scn-') ? initial : 'typical-04');
+  choose(known(initial) ? initial : 'typical-04');
   if (params.has(SHARE_PARAM)) {
     try {
       openRecord(decodeShare(model, params.get(SHARE_PARAM)), 'Opened shared condition');

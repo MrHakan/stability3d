@@ -7,6 +7,8 @@ import { DRAFT_MARKS, draftSurvey, markCase, markReadings, perpendicularDrafts, 
 import {
   AIR_BUOYANCY,
   alpha15,
+  TEMP_RANGE,
+  cargoInputProblems,
   cargoQuantity,
   tankDepth,
   ullageFromVolume,
@@ -78,10 +80,12 @@ test("survey: the yard's deadweight measurement (booklet reference 1) is reprodu
   near(s.trimmed.atStd, 42440.8, 10, 'displacement from the trimmed table');
   near(s.trimmed.displacement, 41198.63, 10, 'corrected for SG 0.995');
   near(s.trimmed.lcb, 4.562, 0.005, 'LCB');
-  // Booklet 7.1: even-keel table plus the first trim correction lands within 0.2 %.
-  near(s.displacement, s.trimmed.displacement, s.trimmed.displacement * 0.002, '7.1 method');
+  // Booklet 7.1 without ⑫: even-keel table plus the first trim correction lands within 0.2 %.
+  near(s.displacement - (s.deflCorr * s.density) / model.rho, s.trimmed.displacement, s.trimmed.displacement * 0.002, '7.1 method');
   assert.ok(s.trimCorr < 0, 'trim by the stern with LCF forward of midship lowers the displacement');
-  assert.equal(s.deflCorr, 0);
+  // ⑫ as printed: 3·⑦·⑧·100/4 — the yard's printed result does not contain it.
+  near(s.deflCorr, (3 * s.deflection * s.tpc * 100) / 4, 1e-9);
+  near(s.deflCorr, -119.1, 0.5, '⑫ for these readings (hogging)');
   assert.equal(s.outsideTables, false);
 });
 
@@ -91,6 +95,25 @@ test('survey: 7.1 arithmetic — ⑪ = ⑥·⑧·⑨·100/LBP, ⑬ = ⑩ + ⑪ +
   near(s.atStd, s.evenKeel + s.trimCorr + s.deflCorr, 1e-9);
   near(s.displacement, (s.atStd * 1.0) / 1.025, 1e-9);
   near(s.deflection, s.perp.mid - s.meanOfMeans, 1e-12);
+  near(s.deflCorr, (3 * s.deflection * s.tpc * 100) / 4, 1e-9);
+  assert.ok(s.deflection > 0 && s.deflCorr > 0, 'sagging adds displacement');
+});
+
+test('downflooding angle follows the printed θf; blank table rows are not read as 90°', () => {
+  const errs = [];
+  for (const c of conditions) {
+    const printed = c.result.criteria?.floodAngle;
+    if (!(printed < 89)) continue;
+    const r = compute(model, preset(c.id));
+    errs.push({ id: c.id, e: r.stability.floodAngle - printed });
+  }
+  assert.ok(errs.length > 40);
+  const rms = Math.sqrt(errs.reduce((s, x) => s + x.e * x.e, 0) / errs.length);
+  assert.ok(rms < 0.3, `rms ${rms}`);
+  // typical-27 floats below the first printed row of its trim: the nearest printed angle is held.
+  const t27 = errs.find((x) => x.id === 'typical-27');
+  assert.ok(t27.e < 0 && t27.e > -2, `typical-27 ${t27.e}`);
+  for (const x of errs.filter((x) => x.id !== 'typical-27')) assert.ok(Math.abs(x.e) < 0.5, `${x.id} ${x.e}`);
 });
 
 test('survey: reading the simulated marks gives back the simulated displacement', () => {
@@ -153,6 +176,17 @@ test('ullage: cargo quantity TOV → GOV → GSV → weight in vacuum and in air
   assert.equal(out.gsv, null);
 });
 
+test('ullage: missing or impossible input is rejected, never read as zero', () => {
+  const tank = model.tankById.get('no-3-c-o-t-p');
+  const ok = { ullage: 2.5, temp: 32, rho15: 860, freeWater: 0 };
+  assert.deepEqual(cargoInputProblems(tank, ok), []);
+  for (const bad of [{ ullage: NaN }, { ullage: -1 }, { ullage: 99 }, { temp: NaN }, { temp: TEMP_RANGE[1] + 1 }, { rho15: NaN }, { freeWater: NaN }, { freeWater: 1e6 }]) {
+    assert.ok(cargoInputProblems(tank, { ...ok, ...bad }).length > 0, JSON.stringify(bad));
+    assert.throws(() => cargoQuantity(tank, { ...ok, ...bad }), RangeError, JSON.stringify(bad));
+  }
+  assert.equal(vcf('54A', 860, NaN), null);
+});
+
 // --- Weather criterion ---------------------------------------------------------------------
 
 test('weather: IS Code 2.3 table factors interpolate linearly and clamp at the ends', () => {
@@ -207,7 +241,24 @@ test('weather: angles and areas are consistent for a loaded condition', () => {
     assert.equal(w.pass, w.passHeel && w.passArea);
     near(w.phiLimit, Math.min(16, 0.8 * w.deckEdge), 1e-12);
     near(w.factors.period, (2 * w.factors.C * model.breadth) / Math.sqrt(r.stability.gom), 1e-9);
+    // IS Code 2.3.4: OG = KG − d with the solid KG; the roll period uses the corrected GM.
+    near(w.factors.OG, r.stability.kg - r.float.draftMoulded, 1e-9);
   }
+});
+
+test('weather: OG uses the solid KG — slack tanks change T, not r', () => {
+  const r = compute(model, preset('typical-39'));
+  assert.ok(r.stability.kgo - r.stability.kg > 1, 'condition 39 has a large free-surface correction');
+  const w = weatherCriterion(model, r);
+  near(w.factors.r, 0.73 + (0.6 * (r.stability.kg - r.float.draftMoulded)) / r.float.draftMoulded, 1e-9);
+});
+
+test('weather: no positive GoM, no pass', () => {
+  const r = compute(model, preset('typical-13'));
+  const st = { ...r.stability, gom: -0.1 };
+  const w = weatherCriterion(model, { ...r, stability: st });
+  assert.equal(w.pass, false);
+  assert.ok(w.warnings.includes('GoM not positive'));
 });
 
 test('weather: the light ship falls outside the IS Code formula range and says so', () => {
@@ -226,12 +277,23 @@ test('weather: GZ is mirrored for heel to the other side', () => {
 // --- Sequence ------------------------------------------------------------------------------
 
 test('sequence: intermediate stages interpolate tank volumes and keep unchanged tanks', () => {
-  const a = { tanks: { x: { volume: 0, sg: 0.85 }, y: { volume: 100, sg: 1.025, fsm: 50 } }, constants: [] };
-  const b = { tanks: { x: { volume: 1000, sg: 0.86 }, y: a.tanks.y }, constants: [] };
+  const a = { tanks: { x: { volume: 0, sg: 0.85 }, y: { volume: 100, sg: 1.025, fsm: 50 }, z: { volume: 400, sg: 0.8 } }, constants: [] };
+  const b = { tanks: { x: { volume: 1000, sg: 0.86 }, y: a.tanks.y, z: { volume: 800, sg: 0.9 } }, constants: [] };
   const mid = interpolateCondition(a, b, 0.25);
   near(mid.tanks.x.volume, 250, 1e-9);
   assert.equal(mid.tanks.x.sg, 0.86);
   assert.equal(mid.tanks.y, a.tanks.y);
+  // Volume and mass change linearly; the density follows (no jump to the new liquid).
+  near(mid.tanks.z.volume, 500, 1e-9);
+  near(mid.tanks.z.volume * mid.tanks.z.sg, 320 + (720 - 320) * 0.25, 1e-9);
+  // Constants: weight and moments change linearly.
+  const ca = { ...a, constants: [{ name: 'Stores', weight: 100, lcg: -100, vcg: 20, tcg: 0 }] };
+  const cb = { ...b, constants: [{ name: 'Stores', weight: 300, lcg: -50, vcg: 10, tcg: 0 }, { name: 'Spares', weight: 40, lcg: 10, vcg: 5, tcg: 0 }] };
+  const c = interpolateCondition(ca, cb, 0.5).constants;
+  const stores = c.find((k) => k.name === 'Stores');
+  near(stores.weight, 200, 1e-9);
+  near(stores.weight * stores.lcg, 0.5 * 100 * -100 + 0.5 * 300 * -50, 1e-9);
+  near(c.find((k) => k.name === 'Spares').weight, 20, 1e-9);
   assert.equal(interpolateCondition(a, b, 0), a);
   assert.equal(interpolateCondition(a, b, 1), b);
 });
@@ -264,6 +326,13 @@ test('sequence: stages, worst values and the MARPOL Reg. 27 GoM check', () => {
   const sea = runSequence(model, steps, { substeps: 0, limits: 'sea' });
   assert.equal(sea.stages.length, 2);
   assert.equal(sea.stages[1].bmPct, sea.stages[1].bmPctSea);
+  assert.equal(seq.sampled, seq.stages.length);
+  // At sea the IMO criteria count: a stage that fails them fails the sequence.
+  for (const s of sea.stages) if (!s.imoPass) assert.equal(s.pass, false);
+  assert.equal(sea.pass, sea.stages.every((s) => s.pass));
+  const lt = runSequence(model, [{ name: 'Liquid transfer', condition: preset('typical-39') }], { limits: 'sea' });
+  assert.equal(lt.stages[0].imoPass, false, 'condition 39 fails the IMO criteria');
+  assert.equal(lt.pass, false);
   const one = stageSummary(last);
   assert.equal(one.imoPass, last.stability.allPass);
 });

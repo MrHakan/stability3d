@@ -13,15 +13,20 @@ so its GZ differs from the printed one by the same amount.
 | Free trim: table at the printed draft, level trim | 0.501 |
 | Actual liquid shift of slack cargo tanks | 0.080 |
 
-**Free trim does not explain it**: the table read at level trim fits slightly worse, and the large
-differences appear only in conditions with slack cargo tanks, whatever their trim.
+**Reading the table at level trim does not explain it**: it fits slightly worse, and the large
+differences appear only in conditions with slack cargo tanks, whatever their trim. (This is not a
+free-trim-at-heel calculation, which would need the hull form; it only rules out a trim mix-up.)
 
-**Actual free surface does.** The printed KN of a condition with slack cargo tanks is the table KN
-plus GGo·sin θ minus the real heeling moment of the moving liquid, Σ w·shift(θ)/Δ. The booklet
-computes the true liquid shift at each heel; the IS Code's uniform correction GGo·sin θ
-over-estimates it at large angles in wide tanks, so the printed curve stands higher. The tanks are
-modelled as boxes (height from the sounding table, breadth from the maximum free-surface inertia),
-which leaves a residual of a few centimetres.
+**The actual liquid shift fits much better.** If the printed KN of a condition with slack cargo
+tanks is the table KN plus GGo·sin θ minus the real heeling moment of the moving liquid,
+Σ w·shift(θ)/Δ, the differences largely disappear. The tanks are modelled as boxes (height from
+the sounding table, breadth from the maximum free-surface inertia). This supports the hypothesis
+that the yard's program computed the real liquid shift; it does not prove how that program
+works, and the box model is crude. The largest remaining residual is
+-0.70 m at 70° in typical-02.
+
+Note that the booklet's own manual method (7.4) uses KN − (KG + GGo)·sin θ, the same uniform
+correction as the simulator.
 
 | Condition | GGo (m) | 10° | 20° | 30° | 40° | 50° | 60° | 70° |
 |---|---|---|---|---|---|---|---|---|
@@ -33,11 +38,14 @@ which leaves a residual of a few centimetres.
 
 Cells: printed − table KN / predicted by the liquid-shift model (m).
 
-Conditions without slack cargo (typical-06, typical-37) keep a small negative residual of up to
-0.25 m that neither explanation covers. Modelling their slack ballast and bunker tanks as boxes
-makes the fit worse, so that remainder is left open.
+Conditions without slack cargo keep a negative residual that neither explanation covers: there
+the printed KN is below the table, by up to 0.25 m in typical-06 and typical-37 and by
+-0.70 m at 70° in typical-02. Modelling their
+slack ballast and bunker tanks as boxes makes the fit worse, so that remainder is left open.
 
 **Consequence for the simulator.** With slack cargo tanks the simulator's GZ is lower than the
-booklet's at large angles — on the safe side. This is why the liquid-transfer condition
-(typical-39, all cargo tanks slack, GGo 3.77 m) shows its maximum GZ at 23° instead of the printed
+printed one at large angles; without slack cargo it can be slightly higher. Neither direction holds
+for every condition, so the simulator's curve should not be read as generally conservative. The
+liquid-transfer condition (typical-39, all cargo tanks slack, GGo 3.77 m) shows its maximum GZ at
+23° instead of the printed
 27° and is listed among the known differences in `docs/VALIDATION.md`.

@@ -97,11 +97,11 @@ export function weatherCriterion(model, result, { windage, bilgeKeelArea = DEFAU
   const lw1 = (WIND_PRESSURE * wind.area * Z) / (1000 * GRAVITY * W);
   const lw2 = 1.5 * lw1;
 
-  const gom = st.gom;
-  const kgo = st.kgo;
+  const gom = st.gom; // roll period: GM corrected for free surface (IS Code 2.3.4)
+  const kg = st.kg; // OG = KG − d with the solid KG (IS Code 2.3.4)
   const cb = lerp(model.hydro.draft, model.hydro.cb, d);
   const bOverD = B / d;
-  const OG = kgo - d;
+  const OG = kg - d;
   const r = 0.73 + (0.6 * OG) / d;
   const C = 0.373 + 0.023 * bOverD - 0.043 * (L / 100);
   const period = gom > 0 ? (2 * C * B) / Math.sqrt(gom) : Infinity;
@@ -129,11 +129,12 @@ export function weatherCriterion(model, result, { windage, bilgeKeelArea = DEFAU
   const areaB = rise === null ? 0 : integrate((p) => gz(p) - lw2, rise, phi2);
   const warnings = [];
   if (!(bOverD < 3.5)) warnings.push('B/d ≥ 3.5');
-  if (kgo / d - 1 < -0.3 || kgo / d - 1 > 0.5) warnings.push('KG/d − 1 outside −0.3…0.5');
+  if (kg / d - 1 < -0.3 || kg / d - 1 > 0.5) warnings.push('KG/d − 1 outside −0.3…0.5');
   if (!(period <= 20)) warnings.push('roll period above 20 s');
   if (!(gom > 0)) warnings.push('GoM not positive');
-  const passHeel = phi0 !== null && phi0 <= phiLimit;
-  const passArea = areaA !== null && areaB >= areaA;
+  // No finite roll period without positive GoM: the criterion cannot be passed.
+  const passHeel = gom > 0 && phi0 !== null && phi0 <= phiLimit;
+  const passArea = gom > 0 && areaA !== null && areaB >= areaA;
   return {
     wind: { ...wind, Z, pressure: WIND_PRESSURE },
     lw1,

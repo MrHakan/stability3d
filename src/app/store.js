@@ -27,14 +27,28 @@ export function defaultSgFor(tank) {
 export const CARGO_MAX_FILL = 98;
 
 /**
- * Volume capped at the tank's fill limit. A volume matching the booklet condition it came from
- * (within FILL_TOLERANCE % of capacity, the rounding of a share link) loads as printed, like the
- * presets do — some printed tanks read 98.003 % or more from rounded weights.
+ * A tank state still equal to the booklet condition it came from: volume within FILL_TOLERANCE %
+ * of capacity and density within SG_TOLERANCE (the rounding of a share link).
  */
 export const FILL_TOLERANCE = 0.01;
-export function capVolume(tank, volume, printed = null) {
+export const SG_TOLERANCE = 5e-5 + 1e-9;
+export function matchesPrinted(tank, volume, sg, printed) {
+  return (
+    !!printed &&
+    Number.isFinite(printed.volume) &&
+    Number.isFinite(sg) &&
+    Math.abs(volume - printed.volume) <= (FILL_TOLERANCE / 100) * tank.capacity &&
+    Math.abs(sg - printed.sg) <= SG_TOLERANCE
+  );
+}
+
+/**
+ * Volume capped at the tank's fill limit. An unchanged booklet tank (see matchesPrinted) snaps to
+ * its exact printed volume, like the presets — some printed tanks read 98.003 % from rounded weights.
+ */
+export function capVolume(tank, volume, sg = null, printed = null) {
   const v = Math.max(0, volume);
-  if (Number.isFinite(printed) && Math.abs(v - printed) <= (FILL_TOLERANCE / 100) * tank.capacity) return v;
+  if (matchesPrinted(tank, v, sg, printed)) return printed.volume;
   return Math.min(v, (maxFillFor(tank) / 100) * tank.capacity);
 }
 
@@ -101,8 +115,8 @@ export function createStore(model, conditions) {
     for (const [id, t] of Object.entries(rec.tanks ?? {})) {
       const tank = model.tankById.get(id);
       if (!tank) continue;
-      const entry = { ...t, volume: capVolume(tank, t.volume, printed[id]?.volume) };
-      if (entry.volume < t.volume) delete entry.fsm;
+      const entry = { ...t, volume: capVolume(tank, t.volume, t.sg, printed[id]) };
+      if (entry.volume < t.volume - 1e-9 || !matchesPrinted(tank, entry.volume, t.sg, printed[id])) delete entry.fsm;
       tanks[id] = entry;
     }
     state.presetId = rec.presetId ?? null;

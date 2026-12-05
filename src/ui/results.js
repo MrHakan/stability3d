@@ -37,7 +37,7 @@ export function renderSummary(root, result) {
     ${warningNote(result)}`;
 }
 
-const WARNING_TEXT = {
+export const WARNING_TEXT = {
   hydrostatics: 'draft or trim outside the hydrostatic tables',
   'cross-curves': 'draft or trim outside the cross-curve tables',
   'gm-table': 'outside the booklet minimum-GoM table (nearest values used)',

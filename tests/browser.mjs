@@ -216,6 +216,11 @@ await step('tools: ullage loads a tank and stops at 98 %', async () => {
     return Math.abs(s.state.tanks['no-3-c-o-t-p'].volume / t.capacity - 0.98) < 1e-9;
   }, null, { timeout: 5000 });
   assert((await page.locator('#ul-applied').innerText()).includes('capped at 98 %'), 'capped message');
+  await page.fill('#ul-ullage', '');
+  await page.locator('#ul-ullage').dispatchEvent('input');
+  assert(await page.locator('#ul-apply').isDisabled(), 'a blank ullage is not read as zero');
+  await page.fill('#ul-ullage', '2');
+  await page.locator('#ul-ullage').dispatchEvent('input');
 });
 
 await step('tools: sequence example and weather criterion render', async () => {

@@ -55,11 +55,11 @@ export function perpendicularDrafts(marks, caseNo = markCase(marks.aft)) {
  * caseNo: 1, 2 or omitted for automatic choice.
  *
  * Trim (⑥) uses the app convention: fwd − aft, negative by the stern. Deflection (⑦) is the
- * booklet's ⓑ − ⑤ (+ sagging). Displacement is read at the 1-6-1 mean of means ⑤, which already
- * contains the hog/sag allowance, so no separate deflection term is added (⑫ = 0).
- * Two answers are given: the booklet's even-keel table plus the first trim correction ⑪, and the
- * trimmed hydrostatic table read directly at ⑤ and the trim — the way the yard's own deadweight
- * measurement was worked.
+ * booklet's ⓑ − ⑤ (+ sagging). ⑫ = 3·⑦·⑧·100/4 as the form prints it, on top of the 1-6-1 mean of
+ * means ⑤ (which itself already weights the midship draft).
+ * Two answers are given: the booklet's form (even-keel table, first trim correction ⑪ and ⑫), and
+ * the trimmed hydrostatic table read directly at ⑤ and the trim — the way the yard's own deadweight
+ * measurement was worked (its printed result agrees with the trimmed tables, not with ⑫).
  */
 export function draftSurvey(model, readings, { density = model.rho, caseNo } = {}) {
   const h = model.hydro;
@@ -82,7 +82,7 @@ export function draftSurvey(model, readings, { density = model.rho, caseNo } = {
   const lcf = lerp(h.draft, h.lcf, d); // ⑨
   const evenKeel = lerp(h.draft, h.disp, d); // ⑩
   const trimCorr = (trim * tpc * lcf * 100) / L; // ⑪
-  const deflCorr = 0; // ⑫ — included in ⑤
+  const deflCorr = (3 * deflection * tpc * 100) / 4; // ⑫ as printed in 7.1
   const atStd = evenKeel + trimCorr + deflCorr; // ⑬
   const scale = density / model.rho;
   const trimmedStd = bilinear(h.draft, h.trims, h.tDisp, d, trim);

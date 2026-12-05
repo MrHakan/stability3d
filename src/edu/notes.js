@@ -88,8 +88,9 @@ export const TOPICS = [
 <p><strong>Marks to perpendiculars.</strong> The marks are not at the perpendiculars. On this ship the forward marks are 3.75 m aft of the FP; the aft marks are 12.75 m forward of the AP for readings below 15.8 m (case 2) and at the AP above it (case 1). With the trim between the marks t<sub>m</sub> and the distance between them L<sub>m</sub>, each reading is moved to its perpendicular by its distance × t<sub>m</sub> / L<sub>m</sub>.</p>
 <p><strong>Mean of means.</strong> A hogged or sagged hull is allowed for with the quarter-mean:</p>
 <div class="formula">d = (d<sub>F</sub> + 6·d<sub>M</sub> + d<sub>A</sub>) / 8</div>
-<p>The booklet (7.1) then reads the even-keel displacement at d, adds the first trim correction and converts from 1.025 t/m³ to the dock water density:</p>
-<div class="formula">Δ<sub>trim</sub> = t · TPC · LCF · 100 / LBP &nbsp;&nbsp; Δ = (Δ<sub>even keel</sub> + Δ<sub>trim</sub>) · ρ / 1.025</div>
+<p>The booklet's form (7.1) then reads the even-keel displacement at d, adds the first trim correction and a deflection correction, and converts from 1.025 t/m³ to the dock water density:</p>
+<div class="formula">Δ<sub>trim</sub> = t · TPC · LCF · 100 / LBP &nbsp;&nbsp; Δ<sub>defl</sub> = 3 · (d<sub>M</sub> − d) · TPC · 100 / 4<br>Δ = (Δ<sub>even keel</sub> + Δ<sub>trim</sub> + Δ<sub>defl</sub>) · ρ / 1.025</div>
+<p>The form adds Δ<sub>defl</sub> on top of the mean of means, which already weights the midship draft. The yard's own deadweight measurement (booklet reference 1) does not: its printed displacement agrees with the trimmed tables read at d within 5 t, while the form's deflection term would take off about 116 t. The tool shows both.</p>
 <p>The trimmed hydrostatic tables give the displacement directly at the draft and trim, and include the second-order effect of trim (the change of LCF with draft) that the single correction leaves out. Over the 81 booklet conditions the 7.1 method stays within 1.2 % of the trimmed tables; the largest difference is in the light ship, trimmed 4 m by the stern.</p>
 <p>Cargo on board is the displacement minus the light ship and the <em>deductibles</em> — ballast, bunkers, fresh water, stores and constants, each measured by sounding.</p>`,
   },
@@ -100,16 +101,16 @@ export const TOPICS = [
 <p>The <strong>ullage</strong> is the empty height from the reference point at the top of the tank down to the liquid. The tank table turns it into the <strong>total observed volume</strong> TOV; free water measured at the bottom is taken off to give the gross observed volume GOV.</p>
 <p>Oil expands when warm, so cargo is accounted at 15 °C. The volume correction factor of ASTM/API Tables 54A (crude oil) and 54B (refined products) is</p>
 <div class="formula">VCF = exp[−α<sub>15</sub>·Δt·(1 + 0.8·α<sub>15</sub>·Δt)] &nbsp;&nbsp; α<sub>15</sub> = K<sub>0</sub>/ρ<sub>15</sub>² + K<sub>1</sub>/ρ<sub>15</sub></div>
-<p>with Δt the tank temperature minus 15 °C and K<sub>0</sub>, K<sub>1</sub> depending on the product. The gross standard volume is GSV = GOV × VCF; the weight in vacuum is GSV × ρ<sub>15</sub> and the weight in air, used for cargo documents, is GSV × (ρ<sub>15</sub> − 0.0011).</p>
-<p>The simulator uses the table at even keel; on board the ullage is first corrected for trim and list. Cargo tanks are loaded to at most 98 % to leave room for thermal expansion.</p>`,
+<p>with Δt the tank temperature minus 15 °C, ρ<sub>15</sub> in kg/m³ and K<sub>0</sub>, K<sub>1</sub> depending on the product. In the transition zone of Table 54B (770.5–787.5 kg/m³) the coefficient is α<sub>15</sub> = A + B/ρ<sub>15</sub>². The VCF is rounded to 4 decimals, as in the printed tables. The gross standard volume is GSV = GOV × VCF; with ρ<sub>15</sub> now in t/m³, the weight in vacuum is GSV × ρ<sub>15</sub> and the weight in air, used for cargo documents, is GSV × (ρ<sub>15</sub> − 0.0011).</p>
+<p>The simulator uses the table at even keel; on board the ullage is first corrected for trim and list. Cargo tanks are loaded to at most 98 % to leave room for thermal expansion. When a tank with free water is loaded into the simulator, the water is mixed into the oil by mass: the weight is right, but the water really lies at the bottom and is not cargo.</p>`,
   },
   {
     id: 'sequence',
     title: 'Loading sequence (MARPOL Reg. 27)',
     html: `
-<p>Checking only the departure condition is not enough: the ship has to stay within her limits at every stage of cargo and ballast work. MARPOL Annex I Regulation 27 requires an oil tanker to keep at least <strong>0.15 m GoM</strong>, corrected for free surface, in port throughout, and the loading manual requires shear force and bending moment within the harbour limits at every stage.</p>
-<p>The sequence tool checks each step and the stages between them. Between two steps every tank that changes is filled or emptied at the same time, in proportion — a simplification of a real pump plan, where tanks are worked in turn and a tank opened too early can overload the girder in the middle of the operation.</p>
-<p>All slack tanks count with their actual free surface during the operation; the worst values over all stages are what matter.</p>`,
+<p>Checking only the departure condition is not enough: the ship has to stay within her limits at every stage of cargo and ballast work. In port the booklet (3.2, MARPOL Annex I Reg. 27) asks for at least <strong>0.15 m GoM</strong>, corrected for free surface, and the loading manual for shear force and bending moment within the harbour limits at every stage. At sea the IMO intact criteria and the seagoing strength limits apply.</p>
+<p>The sequence tool checks each step and a number of sampled stages between them. Between two steps every tank that changes is filled or emptied at the same time, in proportion — a simplification of a real pump plan, where tanks are worked in turn and a tank opened too early can overload the girder in the middle of the operation. A pass covers the sampled stages only.</p>
+<p>All slack tanks count with their actual free surface during the operation. Regulation 27 itself is a design assessment of a different, deliberately worst case — every cargo tank at its worst level and maximum free surface in every ballast tank (booklet condition 39) — which this tool does not repeat.</p>`,
   },
   {
     id: 'weather',
@@ -121,16 +122,16 @@ export const TOPICS = [
 <div class="formula">φ1 = 109 · k · X1 · X2 · √(r · s) &nbsp;&nbsp; r = 0.73 + 0.6 · OG / d &nbsp;&nbsp; T = 2 · C · B / √GM</div>
 <p>and the gust lever lw2 acts. Area <em>b</em> under the GZ curve above lw2, up to 50°, the flooding angle or the second intercept, must be at least area <em>a</em> above the curve on the windward side.</p>
 <p><strong>The area is an assumption here.</strong> The booklet gives no windage profile, so the hull side above the waterline is calculated and the superstructure area is an assumed teaching value you can change.</p>
-<p>With that estimate every booklet condition passes. The margin is smallest in the light ship (area b only 8 % above a): a stiff ship at a shallow draft has a short roll period and rolls back to windward by over 40°. At loaded drafts above 12 m, b is 3.3 to 6 times a. Light, ballast and part-loaded drafts with B/d above 3.5 are outside the range the roll formula was made for, so the result is indicative there.</p>`,
+<p>OG uses the solid KG and the roll period the GM corrected for free surface, as the Code says. With that estimate every booklet condition passes. The margin is smallest in the light ship (area b only 8 % above a): a stiff ship at a shallow draft has a short roll period and rolls back to windward by over 40°. At loaded drafts above 12 m, b is 3.6 to 6.5 times a. Light, ballast and part-loaded drafts with B/d above 3.5 are outside the range the roll formula was made for, so the result is indicative there.</p>`,
   },
   {
     id: 'kn-booklet',
     title: 'Printed KN and the cross curves',
     html: `
 <p>The KN values printed for a loading condition often differ from the cross-curve table read at the same draft and trim — by up to 1.26 m at 70° in the liquid-transfer condition.</p>
-<p>The reason is free surface. The simulator, like the IS Code, applies it as a uniform correction GGo · sin θ. The booklet computes the actual shift of the liquid in each slack cargo tank at each heel. In a wide tank the real shift at large angles is smaller than the uniform correction suggests, so the printed curve stands higher.</p>
-<p>Modelling the slack cargo tanks as boxes explains the difference: over 567 printed values from 10° to 70° the RMS difference drops from 0.49 m to 0.08 m. Reading the table at another trim does not help. The full comparison is in <code>docs/KN-ANALYSIS.md</code>.</p>
-<p>So with slack cargo tanks the simulator's GZ curve lies below the booklet's at large angles — on the safe side.</p>`,
+<p>The likely reason is free surface. The simulator, like the IS Code, applies it as a uniform correction GGo · sin θ. The printed curves look as if the actual shift of the liquid in each slack cargo tank was computed at each heel. In a wide tank the real shift at large angles is smaller than the uniform correction suggests, so the printed curve stands higher.</p>
+<p>Modelling the slack cargo tanks as boxes fits the printed values much better: over 567 printed values from 10° to 70° the RMS difference drops from 0.49 m to 0.08 m, although single values still differ by up to 0.7 m. Reading the table at level trim does not help. This supports the explanation without proving how the yard's program worked; the full comparison is in <code>docs/KN-ANALYSIS.md</code>.</p>
+<p>The booklet's own manual method (7.4) uses the uniform correction, like the simulator. With slack cargo tanks the simulator's GZ is lower than the printed curve at large angles; in some conditions without slack cargo it is slightly higher, so it is not conservative in every case.</p>`,
   },
   {
     id: 'save',

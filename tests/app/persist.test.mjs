@@ -46,15 +46,54 @@ test('persist: snapshot → restore round trip keeps tanks, densities, printed F
   assert.equal(snap.presetId, 'typical-13');
   const back = restore(model, JSON.parse(JSON.stringify(snap)), conditions);
   assert.equal(back.name, 'Voyage 12 departure');
-  assert.equal(back.capped, 0);
+  // A different cargo in a tank printed above 98 % is no longer the booklet's tank: capped.
+  assert.equal(back.capped, 1);
   assert.deepEqual(back.dropped, []);
   for (const [id, t] of Object.entries(snap.tanks)) {
+    if (id === 'no-1-c-o-t-p') continue;
     near(back.tanks[id].volume, t.volume, 1e-9, id);
     assert.equal(back.tanks[id].sg, t.sg);
     assert.equal(back.tanks[id].fsm, t.fsm);
   }
   assert.equal(back.tanks['no-1-c-o-t-p'].sg, 0.871);
+  near(back.tanks['no-1-c-o-t-p'].volume, 0.98 * model.tankById.get('no-1-c-o-t-p').capacity, 1e-9);
+  assert.equal(back.tanks['no-1-c-o-t-p'].fsm, undefined);
   assert.equal(back.constants.length, store.state.constants.length);
+});
+
+// Saving or sharing must not change the stability verdict: printed FSM (also of empty tanks) comes back.
+for (const id of ['typical-04', 'typical-39', 'typical-13']) {
+  test(`persist: ${id} keeps GoM and the IMO verdict through save and share`, () => {
+    const store = loadedStore(id);
+    const before = compute(model, store.condition());
+    const snap = JSON.parse(JSON.stringify(snapshot(store.state, id)));
+    for (const rec of [snap, decodeShare(model, encodeShare(model, snap))]) {
+      const s2 = createStore(model, conditions);
+      s2.loadRecord(restore(model, rec, conditions));
+      const after = compute(model, s2.condition());
+      near(after.stability.gom, before.stability.gom, 0.002, `${id} GoM`);
+      assert.equal(after.stability.allPass, before.stability.allPass, `${id} verdict`);
+      near(after.float.displacement, before.float.displacement, before.float.displacement * 0.0002, `${id} Δ`);
+    }
+  });
+}
+
+test('persist: a record cannot bring its own FSM, an unknown preset, or wild constants', () => {
+  const store = loadedStore('typical-13');
+  const snap = JSON.parse(JSON.stringify(snapshot(store.state, 'x')));
+  const id = Object.keys(snap.tanks).find((k) => snap.tanks[k].fsm > 0);
+  snap.tanks[id].fsm = 1;
+  assert.notEqual(restore(model, snap, conditions).tanks[id].fsm, 1, 'printed FSM comes from the booklet');
+  const free = restore(model, { ...snap, presetId: null }, conditions);
+  assert.equal(free.tanks[id].fsm, undefined, 'no booklet condition, no printed FSM');
+  assert.equal(restore(model, { ...snap, presetId: 'scn-nope' }, conditions).presetId, null);
+  assert.equal(restore(model, { ...snap, presetId: 'scn-sag' }, conditions, ['scn-sag']).presetId, 'scn-sag');
+  const wild = restore(model, { ...snap, constants: [{ name: 'x', weight: 1e300, lcg: 0, vcg: 0 }, { name: 'y', weight: 10, lcg: 1e9, vcg: 0 }, { name: 'ok', weight: 10, lcg: 5, vcg: 20 }] }, conditions);
+  assert.deepEqual(wild.constants.map((c) => c.name), ['ok']);
+  const code = btoa(JSON.stringify({ v: 1, t: [5, ['no-1-c-o-t-p', 50, 0.85], ['no-1-c-o-t-s', 500, 0.85]], c: [7, ['a', 1, 2, 3]] })).replace(/=+$/, '');
+  const rec = decodeShare(model, code);
+  assert.deepEqual(Object.keys(rec.tanks), ['no-1-c-o-t-p']);
+  assert.equal(restore(model, rec, conditions).constants.length, 1);
 });
 
 test('persist: restored fills obey the 98 % cargo cap and unknown tanks are dropped', () => {
@@ -154,6 +193,7 @@ test('persist: share code round trip (fills to 0.01 %, densities, constants, uni
   assert.equal(back.constants.length, snap.constants.length);
   const r = restore(model, back, conditions);
   assert.equal(r.capped, 0);
+  for (const [id, t] of Object.entries(store.state.tanks)) if (r.tanks[id]) assert.equal(r.tanks[id].fsm, t.fsm, `${id} printed FSM`);
   assert.throws(() => decodeShare(model, '%%%'), /Damaged share link/);
   assert.throws(() => decodeShare(model, btoa('{"v":2}')), /Damaged share link/);
 });

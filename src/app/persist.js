@@ -1,7 +1,7 @@
 // Saving, sharing and restoring loading conditions: localStorage records, JSON files and share links.
 // Pure functions; the caller passes the storage object (window.localStorage in the app).
 
-import { capVolume, printedTanks } from './store.js';
+import { capVolume, matchesPrinted, printedTanks } from './store.js';
 
 export const STORAGE_KEY = 'stability3d.saved.v1';
 export const FORMAT = 'stability3d-condition';
@@ -14,7 +14,8 @@ const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
 export function snapshot(state, name, savedAt = new Date().toISOString()) {
   const tanks = {};
   for (const [id, t] of Object.entries(state.tanks)) {
-    if (!(t.volume > 0) && !t.sgSet) continue;
+    // Empty tanks matter when the density was chosen or a printed free-surface moment remains.
+    if (!(t.volume > 0) && !t.sgSet && !(Number.isFinite(t.fsm) && t.fsm !== 0)) continue;
     tanks[id] = { volume: t.volume, sg: t.sg };
     if (t.sgSet) tanks[id].sgSet = true;
     if (Number.isFinite(t.fsm)) tanks[id].fsm = t.fsm;
@@ -33,37 +34,46 @@ export function snapshot(state, name, savedAt = new Date().toISOString()) {
 
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
+/** Physical bounds for constants read from a file or a link (t, m from midship / baseline / centreline). */
+const CONSTANT_BOUNDS = { weight: [0, 100000], lcg: [-200, 200], vcg: [-10, 100], tcg: [-40, 40] };
+const inRange = (v, [lo, hi]) => num(v) && v >= lo && v <= hi;
+
 /**
- * Validate a record and turn it into store state. Unknown tanks are dropped and every fill goes
- * through the same cap as the sliders (cargo 98 %, others 100 %); volumes still equal to the booklet
- * condition named by presetId load as printed (see capVolume). A capped tank loses its printed
- * free-surface moment. Throws on records that are not conditions.
+ * Validate a record and turn it into store state. Unknown tanks and implausible constants are
+ * dropped and every fill goes through the same cap as the sliders (cargo 98 %, others 100 %).
+ * Only tanks still equal to the booklet condition named by presetId load as printed, with the
+ * booklet's own free-surface moment; a record cannot supply its own. presetId is kept only when it
+ * is a booklet condition or one of knownIds (scenarios). Throws on records that are not conditions.
  */
-export function restore(model, record, conditions = []) {
-  if (!record || record.format !== FORMAT || record.version !== 1 || typeof record.tanks !== 'object') {
+export function restore(model, record, conditions = [], knownIds = []) {
+  if (!record || typeof record !== 'object' || record.format !== FORMAT || record.version !== 1 || !record.tanks || typeof record.tanks !== 'object') {
     throw new Error('Not a Stability 3D loading condition');
   }
   const tanks = {};
   const dropped = [];
   let capped = 0;
-  const presetId = typeof record.presetId === 'string' ? record.presetId : null;
+  const known = typeof record.presetId === 'string' && (conditions.some((c) => c.id === record.presetId) || knownIds.includes(record.presetId));
+  const presetId = known ? record.presetId : null;
   const printed = printedTanks(model, conditions, presetId);
   for (const [id, t] of Object.entries(record.tanks)) {
     const tank = model.tankById.get(id);
-    if (!tank || !t || !num(t.volume) || !num(t.sg) || t.sg <= 0 || t.sg > 3) {
+    if (!tank || !t || typeof t !== 'object' || !num(t.volume) || t.volume < 0 || !num(t.sg) || t.sg <= 0 || t.sg > 3) {
       dropped.push(id);
       continue;
     }
-    const volume = capVolume(tank, t.volume, printed[id]?.volume);
-    const entry = { volume, sg: t.sg };
-    if (t.sgSet) entry.sgSet = true;
-    if (volume < t.volume - 1e-9) capped += 1;
-    else if (num(t.fsm)) entry.fsm = t.fsm;
+    const p = printed[id];
+    const unchanged = matchesPrinted(tank, t.volume, t.sg, p);
+    const volume = unchanged ? p.volume : capVolume(tank, t.volume);
+    const entry = { volume, sg: unchanged ? p.sg : t.sg };
+    if (t.sgSet === true) entry.sgSet = true;
+    if (unchanged && num(p.fsm)) entry.fsm = p.fsm;
+    if (!unchanged && volume < t.volume - 1e-9) capped += 1;
     tanks[id] = entry;
   }
   const constants = Array.isArray(record.constants)
     ? record.constants
-        .filter((c) => c && num(c.weight) && num(c.lcg) && num(c.vcg))
+        .filter((c) => c && typeof c === 'object' && Object.entries(CONSTANT_BOUNDS).every(([k, b]) => (k === 'tcg' && c.tcg == null) || inRange(c[k], b)))
+        .slice(0, 50)
         .map((c) => ({
           name: String(c.name ?? 'Constant').slice(0, 60),
           weight: c.weight,
@@ -75,7 +85,7 @@ export function restore(model, record, conditions = []) {
         }))
     : [];
   return {
-    name: String(record.name ?? 'Untitled condition'),
+    name: String(record.name ?? 'Untitled condition').slice(0, 80),
     presetId,
     fsmMode: record.fsmMode === 'max' ? 'max' : 'actual',
     tanks,
@@ -140,15 +150,16 @@ const fromBase64Url = (code) => {
 };
 
 /**
- * Compact share code: tank fills in % (2 decimals) and densities, constants and the preset id.
- * Printed free-surface moments are not carried; the receiving end computes them.
+ * Compact share code: tank fills in % (2 decimals), densities, a chosen-density flag, constants and
+ * the preset id. Printed free-surface moments are not carried: the receiving end takes them from
+ * the booklet for tanks still equal to the preset (see restore), and computes the rest.
  */
 export function encodeShare(model, record) {
   const t = [];
   for (const [id, e] of Object.entries(record.tanks)) {
     const tank = model.tankById.get(id);
     if (!tank) continue;
-    t.push([id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4)]);
+    t.push(e.sgSet ? [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4), 1] : [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4)]);
   }
   const c = record.constants.map((k) => [k.name, round(k.weight, 1), round(k.lcg, 3), round(k.vcg, 3), round(k.tcg ?? 0, 3), k.fromFrame ?? null, k.toFrame ?? null]);
   return toBase64Url(JSON.stringify({ v: 1, n: record.name, p: record.presetId, m: record.fsmMode, t, c }));
@@ -158,17 +169,31 @@ export function encodeShare(model, record) {
 export function decodeShare(model, code) {
   let data;
   try {
+    if (typeof code !== 'string' || code.length > 20000) throw new Error('size');
     data = JSON.parse(fromBase64Url(code));
   } catch {
     throw new Error('Damaged share link');
   }
-  if (!data || data.v !== 1 || !Array.isArray(data.t)) throw new Error('Damaged share link');
+  if (!data || typeof data !== 'object' || data.v !== 1 || !Array.isArray(data.t)) throw new Error('Damaged share link');
   const tanks = {};
-  for (const [id, fill, sg] of data.t) {
-    const tank = model.tankById.get(id);
-    if (!tank || !num(fill) || !num(sg)) continue;
-    tanks[id] = { volume: (fill / 100) * tank.capacity, sg, ...(fill === 0 ? { sgSet: true } : {}) };
+  for (const entry of data.t) {
+    if (!Array.isArray(entry)) continue;
+    const [id, fill, sg, flags] = entry;
+    const tank = typeof id === 'string' ? model.tankById.get(id) : null;
+    if (!tank || !num(fill) || fill < 0 || fill > 100 || !num(sg)) continue;
+    tanks[id] = { volume: (fill / 100) * tank.capacity, sg, ...(flags === 1 ? { sgSet: true } : {}) };
   }
-  const constants = (Array.isArray(data.c) ? data.c : []).map(([name, weight, lcg, vcg, tcg, fromFrame, toFrame]) => ({ name, weight, lcg, vcg, tcg, fromFrame, toFrame }));
-  return { format: FORMAT, version: 1, name: String(data.n ?? 'Shared condition'), savedAt: null, presetId: data.p ?? null, fsmMode: data.m ?? 'actual', tanks, constants };
+  const constants = (Array.isArray(data.c) ? data.c : [])
+    .filter((c) => Array.isArray(c))
+    .map(([name, weight, lcg, vcg, tcg, fromFrame, toFrame]) => ({ name: String(name ?? 'Constant'), weight, lcg, vcg, tcg, fromFrame, toFrame }));
+  return {
+    format: FORMAT,
+    version: 1,
+    name: String(data.n ?? 'Shared condition').slice(0, 80),
+    savedAt: null,
+    presetId: typeof data.p === 'string' ? data.p : null,
+    fsmMode: data.m === 'max' ? 'max' : 'actual',
+    tanks,
+    constants,
+  };
 }

@@ -20,6 +20,12 @@ export const VCF_TABLES = {
   },
 };
 
+/**
+ * Observed temperatures this tool accepts (°C). A guard of the tool, not a limit taken from the
+ * 1980 tables, whose range narrows with density; check the printed table near the ends.
+ */
+export const TEMP_RANGE = [-18, 150];
+
 /** Weight correction factor (Table 56): air buoyancy on 1 m³ of oil, t/m³. */
 export const AIR_BUOYANCY = 0.0011;
 
@@ -44,7 +50,7 @@ export function alpha15(table, rho15) {
  */
 export function vcf(table, rho15, temp) {
   const a = alpha15(table, rho15);
-  if (a === null) return null;
+  if (a === null || !Number.isFinite(temp)) return null;
   const dt = temp - 15;
   const v = Math.exp(-a * dt * (1 + 0.8 * a * dt));
   return Math.round(v * 1e4) / 1e4;
@@ -73,16 +79,33 @@ export function ullageFromVolume(tank, volume) {
   return top - lerp(t.volume, t.level, Math.min(volume, t.volume[t.volume.length - 1]));
 }
 
+/** Input problems as short messages ([] when the input can be worked). */
+export function cargoInputProblems(tank, { ullage, temp, rho15, freeWater = 0 }) {
+  const out = [];
+  const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+  if (!fin(ullage) || ullage < 0) out.push('ullage missing or negative');
+  else if (ullage > tankDepth(tank).depth) out.push('ullage deeper than the tank');
+  if (!fin(temp)) out.push('temperature missing');
+  else if (temp < TEMP_RANGE[0] || temp > TEMP_RANGE[1]) out.push(`temperature outside ${TEMP_RANGE[0]}…${TEMP_RANGE[1]} °C`);
+  if (!fin(rho15) || rho15 <= 0) out.push('density missing');
+  if (!fin(freeWater) || freeWater < 0) out.push('free water missing or negative');
+  else if (fin(ullage) && ullage >= 0 && freeWater > volumeFromUllage(tank, ullage) + 1e-9) out.push('free water is more than the observed volume');
+  return out;
+}
+
 /**
- * Cargo quantity for one tank.
+ * Cargo quantity for one tank. Throws a RangeError for unusable input (see cargoInputProblems).
  * input: { ullage (m), temp (°C), rho15 (kg/m³), table ('54A' | '54B'), freeWater (m³) }
  * TOV observed volume, GOV = TOV − free water, GSV = GOV × VCF, weight in vacuum = GSV × ρ15,
  * weight in air = GSV × (ρ15 − 0.0011). Trim and list corrections are not applied (the tank
  * tables are for even keel). The simulator density is the oil density at the tank temperature.
  */
 export function cargoQuantity(tank, { ullage, temp, rho15, table = '54A', freeWater = 0 }) {
+  const problems = cargoInputProblems(tank, { ullage, temp, rho15, freeWater });
+  if (problems.length) throw new RangeError(problems.join('; '));
   const tov = volumeFromUllage(tank, ullage);
-  const gov = Math.max(0, tov - freeWater);
+  if (freeWater > tov + 1e-9) throw new RangeError('free water is more than the observed volume');
+  const gov = tov - freeWater;
   const f = vcf(table, rho15, temp);
   const d15 = rho15 / 1000;
   const gsv = f === null ? null : gov * f;

@@ -27,7 +27,8 @@ export function reportHtml(model, result, { name = 'Loading condition', limits =
   const fl = result.float;
   const st = result.stability;
   const items = result.loaded.items;
-  const tanks = items.filter((i) => i.kind === 'tank' && i.weight > 0);
+  // Empty tanks still listed when they carry a printed free-surface moment (it is in the total).
+  const tanks = items.filter((i) => i.kind === 'tank' && (i.weight > 0 || i.fsm > 0));
   const constants = items.filter((i) => i.kind !== 'tank' && i.weight > 0);
   const byGroup = GROUP_ORDER.map((g) => ({ g, list: tanks.filter((i) => i.group === g) })).filter((x) => x.list.length);
   const sum = (list) => list.reduce((s, i) => s + i.weight, 0);
@@ -67,7 +68,7 @@ export function reportHtml(model, result, { name = 'Loading condition', limits =
     <h2>Floating position</h2>
     <table class="crit-table report-kv"><tbody>
       <tr><th scope="row">Displacement / deadweight</th><td class="num">${f(fl.displacement, 1)} t / ${f(fl.deadweight, 1)} t</td></tr>
-      <tr><th scope="row">Drafts fwd / mid / aft</th><td class="num">${f(fl.draftFwd, 3)} / ${f(fl.draftMid, 3)} / ${f(fl.draftAft, 3)} m</td></tr>
+      <tr><th scope="row">Drafts fwd / mid / aft${result.wave ? ' (still water)' : ''}</th><td class="num">${f(fl.draftFwd, 3)} / ${f(fl.draftMid, 3)} / ${f(fl.draftAft, 3)} m</td></tr>
       <tr><th scope="row">Trim / list</th><td class="num">${trimText} / ${listText}</td></tr>
       <tr><th scope="row">KG / FSM correction GGo / GoM</th><td class="num">${f(st.kg, 3)} / ${f(st.ggo, 3)} / ${f(st.gom, 3)} m</td></tr>
       <tr><th scope="row">Propeller immersion</th><td class="num">${f(result.propellerImmersion, 0)} %</td></tr>

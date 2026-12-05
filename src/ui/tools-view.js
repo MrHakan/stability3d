@@ -3,19 +3,23 @@
 
 import { compute } from '../engine/index.js';
 import { draftSurvey, markReadings, surveyCargo } from '../engine/survey.js';
-import { VCF_TABLES, cargoQuantity, tankDepth, ullageFromVolume } from '../engine/cargo.js';
+import { TEMP_RANGE, VCF_TABLES, cargoInputProblems, cargoQuantity, tankDepth, ullageFromVolume } from '../engine/cargo.js';
 import { MARPOL_MIN_GM, runSequence } from '../engine/sequence.js';
 import { DEFAULT_WINDAGE, gzFunction, weatherCriterion } from '../engine/weather.js';
 import { maxFillFor } from '../app/store.js';
 import { listSequence, restore, saveSequence, snapshot } from '../app/persist.js';
 import { displayName } from './plan.js';
 import { drawWeather } from './charts.js';
+import { WARNING_TEXT } from './results.js';
 
 const f = (v, d = 2) => (Number.isFinite(v) ? v.toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d }) : '—');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pill = (ok, yes = 'Pass', no = 'Fail') => `<span class="pill ${ok ? 'pill-ok' : 'pill-err'}">${ok ? yes : no}</span>`;
+/** Number in an input; NaN when it is blank or not a number (Number('') would be 0). */
 const num = (el) => {
-  const v = Number(String(el.value).replace(',', '.'));
+  const text = String(el.value).trim().replace(',', '.');
+  if (text === '') return NaN;
+  const v = Number(text);
   return Number.isFinite(v) ? v : NaN;
 };
 
@@ -86,8 +90,12 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       return;
     }
     const density = num($('#sv-density'));
+    if (!(density >= 0.98 && density <= 1.05)) {
+      out.innerHTML = '<p class="note is-warn">Enter the water density, 0.980 to 1.050 t/m³.</p>';
+      return;
+    }
     const caseNo = $('#sv-case').value ? Number($('#sv-case').value) : undefined;
-    const s = draftSurvey(model, r, { density: density > 0 ? density : model.rho, caseNo });
+    const s = draftSurvey(model, r, { density, caseNo });
     const cargo = surveyCargo(model, s.trimmed.displacement, Math.max(0, num($('#sv-deduct')) || 0));
     const result = getResult();
     const trimTxt = (t) => `${f(Math.abs(t), 3)} m ${t < 0 ? 'by the stern' : t > 0 ? 'by the head' : ''}`;
@@ -102,9 +110,9 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       ['⑨', 'LCF at ⑤ (from midship, + fwd)', `${f(s.lcf, 3)} m`],
       ['⑩', 'Displacement at ⑤, even keel (6.1)', `${f(s.evenKeel, 1)} t`],
       ['⑪', 'Trim correction ⑥·⑧·⑨·100 / LBP', `${f(s.trimCorr, 1)} t`],
-      ['⑫', 'Deflection correction (already in ⑤)', `${f(s.deflCorr, 1)} t`],
+      ['⑫', 'Deflection correction 3·⑦·⑧·100 / 4 (as printed)', `${f(s.deflCorr, 1)} t`],
       ['⑬', 'Displacement in water of 1.025 t/m³', `${f(s.atStd, 1)} t`],
-      ['⑮', `Displacement at ${f(s.density, 3)} t/m³ — 7.1 method`, `<strong>${f(s.displacement, 1)} t</strong>`],
+      ['⑮', `Displacement at ${f(s.density, 3)} t/m³ — 7.1 form`, `<strong>${f(s.displacement, 1)} t</strong>`],
     ];
     const diff = result && svSource === 'sim' ? s.trimmed.displacement - result.float.displacement : null;
     out.innerHTML = `
@@ -112,16 +120,19 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       <tbody>${rows.map(([n, l, v]) => `<tr><th scope="row">${n}</th><td>${l}</td><td class="num">${v}</td></tr>`).join('')}</tbody></table>
       <div class="stat-grid survey-stats">
         <div class="stat stat-key"><span class="stat-label">Displacement, trimmed tables</span><span class="stat-value">${f(s.trimmed.displacement, 1)}<small> t</small></span></div>
-        <div class="stat"><span class="stat-label">Difference to the 7.1 method</span><span class="stat-value">${f(s.displacement - s.trimmed.displacement, 1)}<small> t</small></span></div>
+        <div class="stat"><span class="stat-label">7.1 form minus trimmed tables</span><span class="stat-value">${f(s.displacement - s.trimmed.displacement, 1)}<small> t</small></span></div>
         <div class="stat"><span class="stat-label">Deadweight (Δ − light ship ${f(model.lightship.weight, 0)} t)</span><span class="stat-value">${f(cargo.deadweight, 1)}<small> t</small></span></div>
         <div class="stat stat-key"><span class="stat-label">Cargo (deadweight − deductibles)</span><span class="stat-value">${f(cargo.cargo, 1)}<small> t</small></span></div>
         ${diff !== null ? `<div class="stat"><span class="stat-label">Simulator displacement</span><span class="stat-value">${f(result.float.displacement, 1)}<small> t (${diff >= 0 ? '+' : ''}${f(diff, 1)})</small></span></div>` : ''}
       </div>
       ${s.outsideTables ? '<p class="note is-warn">Draft or trim outside the hydrostatic tables: indicative only.</p>' : ''}
-      <p class="note">The trimmed hydrostatic tables include the second-order trim effect that the single trim correction ⑪ leaves out; the booklet's own deadweight measurement reads them directly.</p>`;
+      ${svSource === 'sim' ? '<p class="note">Marks read from the simulator: still-water drafts of a rigid hull, the same on both sides (list averaged out), not six independent readings.</p>' : ''}
+      <p class="note">The trimmed hydrostatic tables include the second-order trim effect that the single trim correction ⑪ leaves out. The form adds ⑫ on top of the mean of means ⑤, which already allows for hog and sag; the booklet's own deadweight measurement (reference 1) reads the trimmed tables at ⑤ and has no ⑫. Cargo uses the trimmed tables.</p>`;
   }
   survey.querySelector('#sv-form').addEventListener('input', (e) => {
-    if (svIds.some((k) => e.target.id === `sv-${k}`)) svSource = null;
+    if (svIds.some((k) => e.target.id === `sv-${k}`)) {
+      svSource = null;
+    }
     renderSurvey();
   });
   survey.querySelector('#sv-case').addEventListener('change', renderSurvey);
@@ -129,7 +140,8 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     const result = getResult();
     if (!result) return;
     const m = markReadings(model, result.float);
-    $('#sv-case').value = '';
+    // Keep the aft-mark case the readings were generated for: rounding may land on the case boundary.
+    $('#sv-case').value = String(m.caseNo);
     fillSurvey(m, model.rho, 'sim');
   });
   $('#sv-example').addEventListener('click', () => {
@@ -172,26 +184,34 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       <div class="tool-out" id="ul-out" aria-live="polite"></div>
     </div>`;
   const ulTank = () => model.tankById.get($('#ul-tank').value);
-  function ulQuantity() {
-    const tank = ulTank();
+  function ulInput() {
     return {
-      tank,
-      q: cargoQuantity(tank, {
-        ullage: Math.max(0, num($('#ul-ullage')) || 0),
-        temp: num($('#ul-temp')),
-        rho15: num($('#ul-rho')),
-        table: $('#ul-table').value,
-        freeWater: Math.max(0, num($('#ul-water')) || 0),
-      }),
+      ullage: num($('#ul-ullage')),
+      temp: num($('#ul-temp')),
+      rho15: num($('#ul-rho')),
+      table: $('#ul-table').value,
+      freeWater: num($('#ul-water')),
     };
   }
+  /** { tank, q } or { tank, problems } when the input cannot be worked. */
+  function ulQuantity() {
+    const tank = ulTank();
+    const input = ulInput();
+    const problems = cargoInputProblems(tank, input);
+    return problems.length ? { tank, problems } : { tank, q: cargoQuantity(tank, input) };
+  }
   function renderUllage() {
-    const { tank, q } = ulQuantity();
+    const { tank, q, problems } = ulQuantity();
+    if (problems) {
+      $('#ul-out').innerHTML = `<p class="note is-warn">Check the input: ${problems.map(esc).join('; ')}.</p>`;
+      $('#ul-apply').disabled = true;
+      return;
+    }
     const depth = tankDepth(tank);
     const over = q.fill > maxFillFor(tank) + 1e-9;
     const rows = [
       ['Tank depth (table bottom to top)', `${f(depth.depth, 3)} m`],
-      ['Liquid level above the tank bottom', `${f(Math.max(0, depth.depth - (num($('#ul-ullage')) || 0)), 3)} m`],
+      ['Liquid level above the tank bottom', `${f(Math.max(0, depth.depth - num($('#ul-ullage'))), 3)} m`],
       ['Total observed volume TOV', `${f(q.tov, 1)} m³ (${f(q.fill, 1)} %)`],
       ['Gross observed volume GOV = TOV − free water', `${f(q.gov, 1)} m³`],
       [`VCF ${$('#ul-table').value}${q.band ? ` — ${esc(q.band)}` : ''}`, q.vcf === null ? 'outside the table' : f(q.vcf, 4)],
@@ -204,7 +224,8 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       <table class="crit-table"><tbody>${rows.map(([l, v]) => `<tr><th scope="row">${l}</th><td class="num">${v}</td></tr>`).join('')}</tbody></table>
       ${over ? `<p class="note is-warn">Above the ${maxFillFor(tank)} % filling limit: loading the simulator stops at ${maxFillFor(tank)} %.</p>` : ''}
       ${q.vcf === null ? '<p class="note is-warn">Density outside the chosen table.</p>' : ''}
-      <p class="note">Tank tables are for even keel; trim and list corrections to the ullage are not applied.</p>`;
+      ${q.tov > q.gov ? '<p class="note">Loading the simulator mixes the free water into the oil by mass: the weight is right, the centre of gravity is not (the water lies at the bottom), and the simulator counts it as cargo.</p>' : ''}
+      <p class="note">Tank tables are for even keel; trim and list corrections to the ullage are not applied. Temperatures from ${TEMP_RANGE[0]} to ${TEMP_RANGE[1]} °C are accepted; the printed tables end earlier for light oils.</p>`;
     $('#ul-apply').disabled = q.vcf === null;
   }
   ullage.querySelector('#ul-form').addEventListener('input', () => {
@@ -220,19 +241,19 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
   });
   $('#ul-apply').addEventListener('click', () => {
     const { tank, q } = ulQuantity();
-    if (q.vcf === null || !(q.tov >= 0)) return;
+    if (!q || q.vcf === null || !(q.tov >= 0)) return;
     // Oil at its tank temperature plus any free water (taken as sea water) in the same volume.
     const water = q.tov - q.gov;
     const sg = q.tov > 0 ? (q.gov * q.sgObserved + water * model.rho) / q.tov : q.sgObserved;
     store.setTankVolume(tank.id, q.tov, sg);
     onLoaded?.();
     const fill = store.fillOf(tank.id);
-    $('#ul-applied').textContent = `${displayName(tank)} set to ${f(fill, 1)} % at ${f(sg, 4)} t/m³${fill < q.fill - 1e-6 ? ` (capped at ${maxFillFor(tank)} %)` : ''}.`;
+    $('#ul-applied').textContent = `${displayName(tank)} set to ${f(fill, 1)} % at ${f(sg, 4)} t/m³${fill < q.fill - 1e-6 ? ` (capped at ${maxFillFor(tank)} %)` : ''}${water > 0 ? ', free water mixed in by mass' : ''}.`;
   });
 
   // ── Sequence ──────────────────────────────────────────────────────────
   const seq = $('#tool-sequence');
-  seq.innerHTML = `${head(TOOLS[2], 'Record loading conditions as steps and check every step and the stages in between: GoM of at least 0.15 m throughout (MARPOL Annex I Reg. 27), shear force and bending moment, IMO criteria.')}
+  seq.innerHTML = `${head(TOOLS[2], 'Record loading conditions as steps and check every step and sampled stages in between: in port GoM of at least 0.15 m (MARPOL Annex I Reg. 27) and the harbour strength limits, at sea the IMO intact criteria and the seagoing limits.')}
     <div class="tool-grid">
       <form class="tool-form" id="sq-form" autocomplete="off">
         <div class="row gap wrap">
@@ -242,7 +263,7 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
         <ol class="seq-steps" id="sq-steps"></ol>
         <div class="row gap wrap">
           <label class="field field-num"><span>Stages between steps</span><select id="sq-sub">${[0, 1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-          <label class="field"><span>Strength limits</span><select id="sq-limits"><option value="port">In port (harbour)</option><option value="sea">At sea</option></select></label>
+          <label class="field"><span>Check as</span><select id="sq-limits"><option value="port">In port (harbour limits, GoM)</option><option value="sea">At sea (seagoing limits, IMO criteria)</option></select></label>
           <button class="btn" type="button" id="sq-run">Check sequence</button>
           <button class="btn btn-ghost" type="button" id="sq-example">Example: ballast to full load</button>
         </div>
@@ -250,7 +271,15 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       <div class="tool-out" id="sq-out" aria-live="polite"></div>
     </div>`;
   let steps = listSequence(storage);
+  let seqShown = false; // a verdict is on screen and must follow every change
   const persistSteps = () => saveSequence(storage, steps);
+  const seqChanged = () => {
+    if (seqShown && steps.length) runSeq();
+    else {
+      $('#sq-out').innerHTML = '';
+      seqShown = false;
+    }
+  };
   function renderSteps() {
     const ol = $('#sq-steps');
     if (!steps.length) {
@@ -288,7 +317,7 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     if (act === 'remove') steps.splice(i, 1);
     persistSteps();
     renderSteps();
-    $('#sq-out').innerHTML = '';
+    seqChanged();
   });
   $('#sq-add').addEventListener('click', () => {
     const name = $('#sq-name').value.trim() || `Step ${steps.length + 1}`;
@@ -296,6 +325,7 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     $('#sq-name').value = '';
     persistSteps();
     renderSteps();
+    seqChanged();
   });
   $('#sq-example').addEventListener('click', () => {
     const ids = [
@@ -321,6 +351,7 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       steps.map((s) => ({ name: s.name, condition: restore(model, s, store.conditions) })),
       { substeps: Number($('#sq-sub').value), limits },
     );
+    seqShown = true;
     const cls = (pct) => (pct >= 100 ? 'is-err' : pct >= 90 ? 'is-warn' : '');
     const rows = res.stages
       .map(
@@ -332,19 +363,22 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
           <td class="num ${s.marpolGm ? '' : 'is-err'}">${f(s.gom, 2)}</td>
           <td class="num ${cls(s.bmPct)}">${f(s.bmPct, 0)}</td>
           <td class="num ${cls(s.sfPct)}">${f(s.sfPct, 0)}</td>
-          <td>${pill(s.imoPass)}</td>
+          <td>${limits === 'sea' ? pill(s.imoPass) : `<span class="muted">${s.imoPass ? 'Pass' : 'Fail'}</span>`}</td>
         </tr>`,
       )
       .join('');
     const w = res.worst;
     $('#sq-out').innerHTML = `
-      <p class="seq-verdict">${pill(res.pass, 'Sequence OK', 'Sequence fails')} Worst BM ${f(w.bm?.bmPct, 0)} % (${esc(w.bm?.name ?? '')}${w.bm?.intermediate ? ', between steps' : ''}), lowest GoM ${f(w.gom?.gom, 2)} m, largest trim ${f(Math.abs(w.trim?.trim ?? 0), 2)} m.</p>
+      <p class="seq-verdict">${pill(res.pass, 'Sequence OK', 'Sequence fails')} at ${res.sampled} sampled stages (${limits === 'sea' ? 'at sea' : 'in port'}). Worst BM ${f(w.bm?.bmPct, 0)} % (${esc(w.bm?.name ?? '')}${w.bm?.intermediate ? ', between steps' : ''}), lowest GoM ${f(w.gom?.gom, 2)} m, largest trim ${f(Math.abs(w.trim?.trim ?? 0), 2)} m.</p>
       <div class="table-scroll"><table class="crit-table seq-table">
         <thead><tr><th scope="col">Stage</th><th scope="col">Δ (t)</th><th scope="col">dF / dA (m)</th><th scope="col">Trim (m)</th><th scope="col">GoM (m)</th><th scope="col">BM %</th><th scope="col">SF %</th><th scope="col">IMO</th></tr></thead>
         <tbody>${rows}</tbody></table></div>
-      <p class="note">Between steps every changing tank is filled or emptied at the same time. GoM below ${MARPOL_MIN_GM} m and strength at or above 100 % of the ${limits === 'port' ? 'harbour' : 'seagoing'} limits fail the sequence.</p>`;
+      ${res.warnings.length ? `<p class="note is-warn">Indicative only — at some stages: ${res.warnings.map((k) => esc(WARNING_TEXT[k] ?? k)).join('; ')}.</p>` : ''}
+      <p class="note">Between steps every changing tank is filled or emptied at the same time; only the stages listed are checked. GoM below ${MARPOL_MIN_GM} m and strength at or above 100 % of the ${limits === 'port' ? 'harbour' : 'seagoing'} limits fail the sequence${limits === 'sea' ? ', and so does any IMO criterion' : ''}. This is not the Reg. 27 design assessment (booklet 3.2).</p>`;
   }
   $('#sq-run').addEventListener('click', runSeq);
+  $('#sq-sub').addEventListener('change', seqChanged);
+  $('#sq-limits').addEventListener('change', seqChanged);
 
   // ── Weather criterion ─────────────────────────────────────────────────
   const weather = $('#tool-weather');
