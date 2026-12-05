@@ -625,7 +625,7 @@ export function drawWeather(canvas, w, gz) {
   const t = theme(canvas);
   const { ctx, w: W, h: H } = setup(canvas);
   if (W < 60 || H < 80) return;
-  const pad = { l: 50, r: 12, t: 6, b: 24 };
+  const pad = { l: 52, r: 16, t: 8, b: 26 };
   const start = w.phi0 === null ? -20 : w.phi0 - w.phi1;
   const x0 = Math.floor(Math.min(-5, start - 3) / 5) * 5;
   const x1 = Math.max(50, Math.ceil((w.phi2 + 5) / 10) * 10);
@@ -633,17 +633,17 @@ export function drawWeather(canvas, w, gz) {
   for (let a = x0; a <= x1 + 1e-9; a += 0.25) xs.push(a);
   const ys = xs.map(gz);
   const legendItems = [
-    { label: 'GZ', color: t.load },
+    { label: 'GZ', color: t.load, width: 2.3 },
     { label: `lw1 ${w.lw1.toFixed(3)} m`, color: t.sf, dash: true },
     { label: `lw2 ${w.lw2.toFixed(3)} m`, color: t.bm },
     ...(w.areaA !== null ? [{ label: `a ${w.areaA.toFixed(3)} m·rad`, color: t.area2, stroke: t.bm, fill: true }] : []),
     { label: `b ${w.areaB.toFixed(3)} m·rad`, color: t.area1, stroke: t.sf, fill: true },
   ];
   const legendH = drawLegendBar(ctx, t, pad.l, pad.t, W - pad.l - pad.r, legendItems);
-  const titleH = 16;
+  const titleH = 18;
   const box = { x: pad.l, y: pad.t + legendH + titleH, w: W - pad.l - pad.r, h: Math.max(50, H - pad.t - legendH - titleH - pad.b) };
-  const yMax = Math.max(0.5, ...ys) * 1.15;
-  const yMin = Math.min(0, ...ys) * 1.1;
+  const yMax = Math.max(0.5, ...ys, w.lw2) * 1.24;
+  const yMin = Math.min(0, ...ys) * 1.15;
   const ticks = [];
   for (let a = Math.ceil(x0 / 10) * 10; a <= x1; a += 10) ticks.push({ x: a, label: `${a}°`, priority: a % 20 === 0 ? 1 : 2 });
   const p = panel(ctx, t, box, [x0, x1], [yMin, yMax], { title: 'Righting and wind heeling levers (m)', xTicks: ticks, xAxisLabel: 'Heel' });
@@ -661,26 +661,88 @@ export function drawWeather(canvas, w, gz) {
   if (w.rise !== null && w.areaA !== null) shade(start, w.rise, t.area2, false);
   if (w.rise !== null) shade(w.rise, w.phi2, t.area1, true);
 
-  line(ctx, p.sx, p.sy, [x0, x1], [w.lw1, w.lw1], t.sf, 1.2, [4, 3]);
-  line(ctx, p.sx, p.sy, [x0, x1], [w.lw2, w.lw2], t.bm, 1.4);
-  line(ctx, p.sx, p.sy, xs, ys, t.load, 1.8);
+  // Label shaded regions 'a' and 'b' at their visual centroid when there is room.
+  const labelArea = (a, b, text, color, upper) => {
+    if (!(b > a) || p.sx(b) - p.sx(a) < 22) return;
+    let sumW = 0;
+    let sumX = 0;
+    for (let x = a; x <= b + 1e-9; x += 0.5) {
+      const g = gz(x);
+      const span = upper ? Math.max(0, g - w.lw2) : Math.max(0, w.lw2 - g);
+      sumW += span;
+      sumX += x * span;
+    }
+    if (sumW <= 1e-6) return;
+    const cx = sumX / sumW;
+    const gMid = gz(cx);
+    const yTop = p.sy(upper ? Math.max(gMid, w.lw2) : w.lw2);
+    const yBot = p.sy(upper ? w.lw2 : Math.min(gMid, w.lw2));
+    if (yBot - yTop < 18) return;
+    ctx.save();
+    ctx.font = t.fontTitle;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = color;
+    haloText(ctx, t.bg, text, p.sx(cx), (yTop + yBot) / 2);
+    ctx.restore();
+  };
+  if (w.rise !== null && w.areaA !== null) labelArea(start, w.rise, 'a', t.bm, false);
+  if (w.rise !== null) labelArea(w.rise, w.phi2, 'b', t.sf, true);
 
-  ctx.font = t.font;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
+  // Vertical φ reference lines behind the levers and GZ curve.
   const marks = [
-    ...(w.phi0 !== null ? [{ a: w.phi0, label: `φ0 ${w.phi0.toFixed(1)}°`, color: t.sf }] : []),
-    ...(w.phi0 !== null ? [{ a: start, label: `φ0−φ1 ${start.toFixed(1)}°`, color: t.bm }] : []),
-    { a: w.phi2, label: `φ2 ${w.phi2.toFixed(1)}°`, color: t.err },
-  ];
-  marks.forEach((m, i) => {
+    ...(w.phi0 !== null ? [{ a: start, label: `φ0−φ1 ${start.toFixed(1)}°`, color: t.bm, dash: [3, 3] }] : []),
+    ...(w.phi0 !== null ? [{ a: w.phi0, label: `φ0 ${w.phi0.toFixed(1)}°`, color: t.sf, dash: [3, 3] }] : []),
+    { a: w.phi2, label: `φ2 ${w.phi2.toFixed(1)}°`, color: t.err, dash: null },
+  ].sort((m1, m2) => m1.a - m2.a);
+
+  for (const m of marks) {
+    const mx = Math.round(p.sx(m.a)) + 0.5;
     ctx.strokeStyle = m.color;
-    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = m.dash ? 1.15 : 1.4;
+    ctx.setLineDash(m.dash ?? []);
     ctx.beginPath();
-    ctx.moveTo(Math.round(p.sx(m.a)) + 0.5, box.y);
-    ctx.lineTo(Math.round(p.sx(m.a)) + 0.5, box.y + box.h);
+    ctx.moveTo(mx, box.y);
+    ctx.lineTo(mx, box.y + box.h);
     ctx.stroke();
     ctx.setLineDash([]);
-    haloText(ctx, t.bg, m.label, p.sx(m.a), box.y + 3 + (i % 2) * 13);
-  });
+  }
+
+  line(ctx, p.sx, p.sy, [x0, x1], [w.lw1, w.lw1], t.sf, 1.3, [5, 4]);
+  line(ctx, p.sx, p.sy, [x0, x1], [w.lw2, w.lw2], t.bm, 1.6);
+  line(ctx, p.sx, p.sy, xs, ys, t.load, 2.3);
+
+  // Highlight steady-heel equilibrium (φ0, lw1).
+  if (w.phi0 !== null) {
+    ctx.fillStyle = t.sf;
+    ctx.beginPath();
+    ctx.arc(p.sx(w.phi0), p.sy(w.lw1), 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = t.bg;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  // Collision-avoided φ marker labels in the headroom above the curve, clamped inside box.
+  ctx.font = t.fontBold;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const placed = [];
+  const rowH = 14;
+  for (const m of marks) {
+    const tw = ctx.measureText(m.label).width;
+    const half = tw / 2;
+    const drawX = Math.max(box.x + half + 4, Math.min(box.x + box.w - half - 4, p.sx(m.a)));
+    for (let row = 0; row < 3; row += 1) {
+      const y = box.y + 4 + row * rowH;
+      const rect = { x0: drawX - half - 4, x1: drawX + half + 4, y0: y - 1, y1: y + rowH - 1 };
+      if (!placed.some((q) => rect.x0 < q.x1 && rect.x1 > q.x0 && rect.y0 < q.y1 && rect.y1 > q.y0)) {
+        placed.push(rect);
+        ctx.fillStyle = m.color;
+        haloText(ctx, t.bg, m.label, drawX, y);
+        break;
+      }
+    }
+  }
+  ctx.font = t.font;
 }
