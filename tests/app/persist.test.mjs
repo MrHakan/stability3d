@@ -46,8 +46,9 @@ test('persist: snapshot → restore round trip keeps tanks, densities, printed F
   assert.equal(snap.presetId, 'typical-13');
   const back = restore(model, JSON.parse(JSON.stringify(snap)), conditions);
   assert.equal(back.name, 'Voyage 12 departure');
-  // A different cargo in a tank printed above 98 % is no longer the booklet's tank: capped.
-  assert.equal(back.capped, 1);
+  // A different cargo in a tank printed above 98 % is no longer the booklet's tank: the store caps it
+  // at once, so the record already holds 98 %.
+  assert.equal(back.capped, 0);
   assert.deepEqual(back.dropped, []);
   for (const [id, t] of Object.entries(snap.tanks)) {
     if (id === 'no-1-c-o-t-p') continue;
@@ -78,6 +79,56 @@ for (const id of ['typical-04', 'typical-39', 'typical-13']) {
   });
 }
 
+test('persist: a density re-entered by hand stays computed FSM through save (no printed FSM comes back)', () => {
+  const store = loadedStore('typical-39');
+  for (const [id, t] of Object.entries({ ...store.state.tanks })) if (t.volume > 0) store.setTankSg(id, t.sg);
+  const before = compute(model, store.condition());
+  const s2 = createStore(model, conditions);
+  s2.loadRecord(restore(model, JSON.parse(JSON.stringify(snapshot(store.state, 'x'))), conditions));
+  const after = compute(model, s2.condition());
+  near(after.stability.gom, before.stability.gom, 0.002);
+  assert.equal(after.stability.allPass, before.stability.allPass);
+  const shared = createStore(model, conditions);
+  shared.loadRecord(restore(model, decodeShare(model, encodeShare(model, snapshot(store.state, 'x'))), conditions));
+  near(compute(model, shared.condition()).stability.gom, before.stability.gom, 0.002);
+});
+
+test('persist: share keeps booklet fills above 100 % and refuses malformed tuples', () => {
+  for (const c of conditions) {
+    const store = loadedStore(c.id);
+    const before = compute(model, store.condition());
+    const s2 = createStore(model, conditions);
+    s2.loadRecord(restore(model, decodeShare(model, encodeShare(model, snapshot(store.state, c.id))), conditions));
+    const after = compute(model, s2.condition());
+    near(after.float.displacement, before.float.displacement, 0.05, `${c.id} Δ`);
+  }
+  const bad = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '');
+  assert.throws(() => decodeShare(model, bad({ v: 1, t: [null] })), /Damaged/);
+  assert.throws(() => decodeShare(model, bad({ v: 1, t: [['no-1-c-o-t-p', 'x', 0.85]] })), /Damaged/);
+  assert.throws(() => decodeShare(model, bad({ v: 1, t: [], c: [7] })), /Damaged/);
+  const unknown = restore(model, decodeShare(model, bad({ v: 1, t: [['nope', 50, 1]] })), conditions);
+  assert.deepEqual(unknown.dropped, ['nope']);
+});
+
+test('store: a new density caps a printed fill above 98 % at once, and opened records keep their name until edited', () => {
+  const store = loadedStore('typical-10');
+  const id = Object.keys(store.state.tanks).find((k) => {
+    const t = model.tankById.get(k);
+    return t.group === 'cargo' && store.state.tanks[k].volume > 0.98 * t.capacity + 1e-6;
+  });
+  assert.ok(id, 'typical-10 has a cargo tank printed above 98 %');
+  store.setTankSg(id, 0.85);
+  near(store.state.tanks[id].volume, 0.98 * model.tankById.get(id).capacity, 1e-9);
+  const s2 = createStore(model, conditions);
+  s2.loadRecord(restore(model, JSON.parse(JSON.stringify(snapshot(store.state, 'Voyage A'))), conditions));
+  assert.equal(s2.state.recordName, 'Voyage A');
+  assert.equal(s2.state.recordClean, true);
+  s2.setTankFill(id, 50);
+  assert.equal(s2.state.recordClean, false);
+  s2.loadPreset('typical-04');
+  assert.equal(s2.state.recordName, null);
+});
+
 test('persist: a record cannot bring its own FSM, an unknown preset, or wild constants', () => {
   const store = loadedStore('typical-13');
   const snap = JSON.parse(JSON.stringify(snapshot(store.state, 'x')));
@@ -90,7 +141,7 @@ test('persist: a record cannot bring its own FSM, an unknown preset, or wild con
   assert.equal(restore(model, { ...snap, presetId: 'scn-sag' }, conditions, ['scn-sag']).presetId, 'scn-sag');
   const wild = restore(model, { ...snap, constants: [{ name: 'x', weight: 1e300, lcg: 0, vcg: 0 }, { name: 'y', weight: 10, lcg: 1e9, vcg: 0 }, { name: 'ok', weight: 10, lcg: 5, vcg: 20 }] }, conditions);
   assert.deepEqual(wild.constants.map((c) => c.name), ['ok']);
-  const code = btoa(JSON.stringify({ v: 1, t: [5, ['no-1-c-o-t-p', 50, 0.85], ['no-1-c-o-t-s', 500, 0.85]], c: [7, ['a', 1, 2, 3]] })).replace(/=+$/, '');
+  const code = btoa(JSON.stringify({ v: 1, t: [['no-1-c-o-t-p', 50, 0.85]], c: [['a', 1, 2, 3], ['b', 1e9, 0, 0]] })).replace(/=+$/, '');
   const rec = decodeShare(model, code);
   assert.deepEqual(Object.keys(rec.tanks), ['no-1-c-o-t-p']);
   assert.equal(restore(model, rec, conditions).constants.length, 1);

@@ -96,7 +96,8 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     }
     const caseNo = $('#sv-case').value ? Number($('#sv-case').value) : undefined;
     const s = draftSurvey(model, r, { density, caseNo });
-    const cargo = surveyCargo(model, s.trimmed.displacement, Math.max(0, num($('#sv-deduct')) || 0));
+    const deduct = num($('#sv-deduct'));
+    const cargo = deduct >= 0 ? surveyCargo(model, s.trimmed.displacement, deduct) : null;
     const result = getResult();
     const trimTxt = (t) => `${f(Math.abs(t), 3)} m ${t < 0 ? 'by the stern' : t > 0 ? 'by the head' : ''}`;
     const rows = [
@@ -121,10 +122,11 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
       <div class="stat-grid survey-stats">
         <div class="stat stat-key"><span class="stat-label">Displacement, trimmed tables</span><span class="stat-value">${f(s.trimmed.displacement, 1)}<small> t</small></span></div>
         <div class="stat"><span class="stat-label">7.1 form minus trimmed tables</span><span class="stat-value">${f(s.displacement - s.trimmed.displacement, 1)}<small> t</small></span></div>
-        <div class="stat"><span class="stat-label">Deadweight (Δ − light ship ${f(model.lightship.weight, 0)} t)</span><span class="stat-value">${f(cargo.deadweight, 1)}<small> t</small></span></div>
-        <div class="stat stat-key"><span class="stat-label">Cargo (deadweight − deductibles)</span><span class="stat-value">${f(cargo.cargo, 1)}<small> t</small></span></div>
+        ${cargo ? `<div class="stat"><span class="stat-label">Deadweight (Δ − light ship ${f(model.lightship.weight, 0)} t)</span><span class="stat-value">${f(cargo.deadweight, 1)}<small> t</small></span></div>
+        <div class="stat stat-key"><span class="stat-label">Cargo (deadweight − deductibles)</span><span class="stat-value">${f(cargo.cargo, 1)}<small> t</small></span></div>` : ''}
         ${diff !== null ? `<div class="stat"><span class="stat-label">Simulator displacement</span><span class="stat-value">${f(result.float.displacement, 1)}<small> t (${diff >= 0 ? '+' : ''}${f(diff, 1)})</small></span></div>` : ''}
       </div>
+      ${cargo ? '' : '<p class="note is-warn">Enter the deductibles (0 or more tonnes) to work out the cargo.</p>'}
       ${s.outsideTables ? '<p class="note is-warn">Draft or trim outside the hydrostatic tables: indicative only.</p>' : ''}
       ${svSource === 'sim' ? '<p class="note">Marks read from the simulator: still-water drafts of a rigid hull, the same on both sides (list averaged out), not six independent readings.</p>' : ''}
       <p class="note">The trimmed hydrostatic tables include the second-order trim effect that the single trim correction ⑪ leaves out. The form adds ⑫ on top of the mean of means ⑤, which already allows for hog and sag; the booklet's own deadweight measurement (reference 1) reads the trimmed tables at ⑤ and has no ⑫. Cargo uses the trimmed tables.</p>`;

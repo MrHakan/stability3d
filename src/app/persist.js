@@ -18,6 +18,7 @@ export function snapshot(state, name, savedAt = new Date().toISOString()) {
     if (!(t.volume > 0) && !t.sgSet && !(Number.isFinite(t.fsm) && t.fsm !== 0)) continue;
     tanks[id] = { volume: t.volume, sg: t.sg };
     if (t.sgSet) tanks[id].sgSet = true;
+    // Marks that the booklet's printed FSM was in use; restore takes the value from the booklet.
     if (Number.isFinite(t.fsm)) tanks[id].fsm = t.fsm;
   }
   return {
@@ -66,7 +67,8 @@ export function restore(model, record, conditions = [], knownIds = []) {
     const volume = unchanged ? p.volume : capVolume(tank, t.volume);
     const entry = { volume, sg: unchanged ? p.sg : t.sg };
     if (t.sgSet === true) entry.sgSet = true;
-    if (unchanged && num(p.fsm)) entry.fsm = p.fsm;
+    // Printed FSM only where the record says it was in use, and its value from the booklet.
+    if (unchanged && num(p.fsm) && (num(t.fsm) || t.printedFsm === true)) entry.fsm = p.fsm;
     if (!unchanged && volume < t.volume - 1e-9) capped += 1;
     tanks[id] = entry;
   }
@@ -159,7 +161,10 @@ export function encodeShare(model, record) {
   for (const [id, e] of Object.entries(record.tanks)) {
     const tank = model.tankById.get(id);
     if (!tank) continue;
-    t.push(e.sgSet ? [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4), 1] : [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4)]);
+    // flags: 1 = density chosen, 2 = printed FSM in use
+    const flags = (e.sgSet ? 1 : 0) | (Number.isFinite(e.fsm) ? 2 : 0);
+    const tuple = [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4)];
+    t.push(flags ? [...tuple, flags] : tuple);
   }
   const c = record.constants.map((k) => [k.name, round(k.weight, 1), round(k.lcg, 3), round(k.vcg, 3), round(k.tcg ?? 0, 3), k.fromFrame ?? null, k.toFrame ?? null]);
   return toBase64Url(JSON.stringify({ v: 1, n: record.name, p: record.presetId, m: record.fsmMode, t, c }));
@@ -175,16 +180,24 @@ export function decodeShare(model, code) {
     throw new Error('Damaged share link');
   }
   if (!data || typeof data !== 'object' || data.v !== 1 || !Array.isArray(data.t)) throw new Error('Damaged share link');
+  // A malformed entry means a damaged link: refuse it rather than open part of a loading.
+  // Unknown tank ids pass through; restore() drops and reports them.
   const tanks = {};
   for (const entry of data.t) {
-    if (!Array.isArray(entry)) continue;
-    const [id, fill, sg, flags] = entry;
-    const tank = typeof id === 'string' ? model.tankById.get(id) : null;
-    if (!tank || !num(fill) || fill < 0 || fill > 100 || !num(sg)) continue;
-    tanks[id] = { volume: (fill / 100) * tank.capacity, sg, ...(flags === 1 ? { sgSet: true } : {}) };
+    if (!Array.isArray(entry)) throw new Error('Damaged share link');
+    const [id, fill, sg, flags = 0] = entry;
+    // Printed fills can exceed 100 % (rounded booklet weights); restore() caps the rest.
+    if (typeof id !== 'string' || !num(fill) || fill < 0 || fill > 150 || !num(sg) || !Number.isInteger(flags)) throw new Error('Damaged share link');
+    const tank = model.tankById.get(id);
+    const capacity = tank ? tank.capacity : 0;
+    tanks[id] = { volume: (fill / 100) * capacity, sg, ...(flags & 1 ? { sgSet: true } : {}), ...(flags & 2 ? { printedFsm: true } : {}) };
   }
-  const constants = (Array.isArray(data.c) ? data.c : [])
-    .filter((c) => Array.isArray(c))
+  if (data.c !== undefined && !Array.isArray(data.c)) throw new Error('Damaged share link');
+  const constants = (data.c ?? [])
+    .map((c) => {
+      if (!Array.isArray(c)) throw new Error('Damaged share link');
+      return c;
+    })
     .map(([name, weight, lcg, vcg, tcg, fromFrame, toFrame]) => ({ name: String(name ?? 'Constant'), weight, lcg, vcg, tcg, fromFrame, toFrame }));
   return {
     format: FORMAT,

@@ -114,7 +114,8 @@ export function weatherCriterion(model, result, { windage, bilgeKeelArea = DEFAU
 
   const gz = gzFunction(st);
   const thetaF = st.floodAngle;
-  const deckEdge = deckEdgeAngle(model, fl.draftMid, fl.trim);
+  // The table rows are keyed by moulded draft (its 16.000 m row prints 18.01° at the matching displacement).
+  const deckEdge = deckEdgeAngle(model, fl.draftMoulded, fl.trim);
   const phi0 = crossing((p) => gz(p) - lw1, -10, 70);
   const phiLimit = Math.min(16, 0.8 * deckEdge);
   const rise = crossing((p) => gz(p) - lw2, -10, 70); // first intercept of lw2
@@ -130,7 +131,7 @@ export function weatherCriterion(model, result, { windage, bilgeKeelArea = DEFAU
   const warnings = [];
   if (!(bOverD < 3.5)) warnings.push('B/d ≥ 3.5');
   if (kg / d - 1 < -0.3 || kg / d - 1 > 0.5) warnings.push('KG/d − 1 outside −0.3…0.5');
-  if (!(period <= 20)) warnings.push('roll period above 20 s');
+  if (!(period < 20)) warnings.push('roll period 20 s or more');
   if (!(gom > 0)) warnings.push('GoM not positive');
   // No finite roll period without positive GoM: the criterion cannot be passed.
   const passHeel = gom > 0 && phi0 !== null && phi0 <= phiLimit;

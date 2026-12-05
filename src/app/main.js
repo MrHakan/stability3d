@@ -59,11 +59,6 @@ async function main() {
   let result = null;
   let scene = null;
   let pristine = true; // condition unchanged since the preset was loaded
-  let recordName = null; // name of an opened saved or shared condition
-  let recordClean = false; // …and the loading not changed since
-  store.on((_s, what) => {
-    if (what === 'condition' || what === 'fsmMode') recordClean = false;
-  });
 
   // ── Preset menu ───────────────────────────────────────────────────────
   const select = $('#preset-select');
@@ -93,7 +88,6 @@ async function main() {
   const choose = (id) => {
     if (!known(id)) id = 'typical-04';
     pristine = true;
-    recordName = null;
     if (id.startsWith('scn-')) store.loadScenario(buildScenario(model, conditions, id));
     else store.loadPreset(id);
     select.value = id;
@@ -378,6 +372,7 @@ async function main() {
     fileStatus.textContent = text;
   };
   const conditionName = () => {
+    const { recordName, recordClean } = store.state;
     if (recordName) return recordClean ? recordName : `${recordName} (edited)`;
     const opt = select.selectedOptions?.[0];
     const base = opt && select.value ? opt.textContent : 'Custom loading';
@@ -393,8 +388,6 @@ async function main() {
     }
     pristine = false;
     store.loadRecord(r);
-    recordName = r.name;
-    recordClean = true;
     select.value = r.presetId && [...select.options].some((o) => o.value === r.presetId) ? r.presetId : '';
     $('#fsm-max').checked = state.fsmMode === 'max';
     const notes = [];
@@ -438,8 +431,7 @@ async function main() {
     const name = $('#save-name').value.trim() || conditionName();
     try {
       saveRecord(storage, snapshot(state, name));
-      recordName = name;
-      recordClean = true;
+      store.nameRecord(name);
       say(persistent ? `Saved “${name}”.` : `Saved “${name}” for this session only: browser storage is blocked, so it is lost when the page closes.`);
     } catch {
       say('Could not save: browser storage is full or blocked.');

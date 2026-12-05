@@ -23,7 +23,8 @@ export function interpolateCondition(from, to, f) {
     const a = from.tanks[id] ?? { volume: 0, sg: to.tanks[id]?.sg ?? 1 };
     const b = to.tanks[id] ?? { volume: 0, sg: a.sg };
     if (a.volume === b.volume && a.sg === b.sg) {
-      tanks[id] = a;
+      // Unchanged tank; a printed FSM stays only when both ends agree on it (same in either direction).
+      tanks[id] = a.fsm === b.fsm ? a : { volume: a.volume, sg: a.sg };
       continue;
     }
     const volume = a.volume + (b.volume - a.volume) * f;

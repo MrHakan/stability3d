@@ -27,7 +27,7 @@ import {
   weatherCriterion,
 } from '../../src/engine/weather.js';
 import { MARPOL_MIN_GM, interpolateCondition, runSequence, stageSummary } from '../../src/engine/sequence.js';
-import { deckEdgeAngle, floodAngle } from '../../src/engine/stability.js';
+import { deckEdgeAngle, floodAngle, stability } from '../../src/engine/stability.js';
 import { GRAVITY } from '../../src/engine/units.js';
 import { analyse, boxSection, liquidCentroid } from '../../tools/kn-analysis.mjs';
 import { loadConditions, loadData } from './load-data.mjs';
@@ -274,6 +274,18 @@ test('weather: GZ is mirrored for heel to the other side', () => {
   near(gz(0), -Math.abs(r.stability.tcg), 1e-9);
 });
 
+test('weather: a listed ship keeps the TCG offset on both sides: GZ(−φ) + GZ(+φ) = −2·|TCG|·cos φ', () => {
+  const r = compute(model, preset('typical-13'));
+  const tcg = 0.25; // deliberate list, m
+  const st = stability(model, r.float, r.stability.kg, r.stability.ggo, tcg);
+  assert.ok(st.list > 0, 'the condition lists');
+  const gz = gzFunction(st);
+  for (const a of [5, 10, 20, 30, 40, 50, 60]) {
+    near(gz(a) + gz(-a), -2 * tcg * Math.cos((a * Math.PI) / 180), 1e-9, `${a}°`);
+    near(gz(a), st.curve.find((p) => p.angle === a).gz, 1e-9, `${a}° matches the engine curve`);
+  }
+});
+
 // --- Sequence ------------------------------------------------------------------------------
 
 test('sequence: intermediate stages interpolate tank volumes and keep unchanged tanks', () => {
@@ -286,6 +298,11 @@ test('sequence: intermediate stages interpolate tank volumes and keep unchanged 
   // Volume and mass change linearly; the density follows (no jump to the new liquid).
   near(mid.tanks.z.volume, 500, 1e-9);
   near(mid.tanks.z.volume * mid.tanks.z.sg, 320 + (720 - 320) * 0.25, 1e-9);
+  // Same volume and density but different printed FSM at the two ends: computed FSM, either way round.
+  const fa = { tanks: { w: { volume: 50, sg: 1, fsm: 10 } }, constants: [] };
+  const fb = { tanks: { w: { volume: 50, sg: 1, fsm: 30 } }, constants: [] };
+  assert.equal(interpolateCondition(fa, fb, 0.5).tanks.w.fsm, undefined);
+  assert.equal(interpolateCondition(fb, fa, 0.5).tanks.w.fsm, undefined);
   // Constants: weight and moments change linearly.
   const ca = { ...a, constants: [{ name: 'Stores', weight: 100, lcg: -100, vcg: 20, tcg: 0 }] };
   const cb = { ...b, constants: [{ name: 'Stores', weight: 300, lcg: -50, vcg: 10, tcg: 0 }, { name: 'Spares', weight: 40, lcg: 10, vcg: 5, tcg: 0 }] };

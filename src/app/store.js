@@ -82,6 +82,8 @@ export function createStore(model, conditions) {
     limits: 'sea',
     chart: 'strength',
     selectedTank: null,
+    recordName: null, // name of an opened or saved condition
+    recordClean: false, // …and the loading not changed since
   };
 
   const emit = (what) => {
@@ -93,6 +95,7 @@ export function createStore(model, conditions) {
     if (!rec) return;
     const cond = presetFromBooklet(model, rec);
     state.presetId = id;
+    state.recordName = null;
     state.tanks = cond.tanks;
     state.constants = cond.constants;
     emit('condition');
@@ -100,6 +103,7 @@ export function createStore(model, conditions) {
 
   function loadScenario(scn) {
     state.presetId = scn.id;
+    state.recordName = null;
     state.tanks = scn.tanks;
     state.constants = scn.constants ?? state.constants;
     emit('condition');
@@ -120,10 +124,13 @@ export function createStore(model, conditions) {
       tanks[id] = entry;
     }
     state.presetId = rec.presetId ?? null;
+    // An opened record keeps its name (print, share) until the loading changes.
+    state.recordName = typeof rec.name === 'string' ? rec.name : null;
     state.tanks = tanks;
     state.constants = rec.constants ?? [];
     state.fsmMode = rec.fsmMode === 'max' ? 'max' : 'actual';
     emit('condition');
+    state.recordClean = true; // after emit: loading it is not an edit
   }
 
   /** Set a tank from a volume and density (ullage tool); the 98 % cargo cap applies. */
@@ -152,7 +159,9 @@ export function createStore(model, conditions) {
     const tank = model.tankById.get(id);
     if (!tank || !(sg > 0)) return;
     const prev = state.tanks[id] ?? { volume: 0 };
-    state.tanks[id] = { volume: prev.volume, sg, sgSet: true };
+    // A printed fill above 98 % stays only while the tank is still the booklet's; a new density caps it.
+    const printed = printedTanks(model, conditions, state.presetId)[id];
+    state.tanks[id] = { volume: capVolume(tank, prev.volume, sg, printed), sg, sgSet: true };
     emit('condition');
   }
 
@@ -176,6 +185,17 @@ export function createStore(model, conditions) {
     state[key] = value;
     emit(key);
   }
+
+  /** Name the current loading (after saving it). */
+  function nameRecord(name) {
+    state.recordName = name;
+    state.recordClean = true;
+  }
+
+  // Any change to the loading marks an opened record as edited.
+  listeners.add((_s, what) => {
+    if (what === 'condition' || what === 'fsmMode') state.recordClean = false;
+  });
 
   /** Engine input for the current state. */
   function condition() {
@@ -213,6 +233,7 @@ export function createStore(model, conditions) {
     loadPreset,
     loadScenario,
     loadRecord,
+    nameRecord,
     setTankVolume,
     setTankFill,
     setTankSg,

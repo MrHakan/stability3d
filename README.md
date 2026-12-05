@@ -14,6 +14,8 @@ Load the cargo, ballast and consumable tanks of a 156k DWT crude oil tanker and 
 - **Waves** — the ship balanced statically on a trochoidal wave (λ = L, H = L/20) with the crest or trough amidships, next to the IACS UR S11 rule wave moment.
 - **3D view** — hull lofted from the Bonjean sections, sitting at the computed draft, trim and list; tank liquid levels; exaggerated hull-girder deflection; a BM or SF heat map against the permissible values.
 - **Learning** — notes behind every “?” button, plain-language status sentences, classic loading mistakes (cargo amidships, ends only, one side only, slack tanks, light forward draft) and a quiz answered by the engine itself.
+- **Tools** — a draft survey worked the booklet's way (6.8 and 7.1), ullage to cargo quantity with ASTM volume correction (Tables 54A/54B, 1980), a loading sequence checked at sampled stages in between, and the IS Code weather criterion (with an assumed windage profile, as the booklet has none).
+- **Save, share and print** — named conditions kept in the browser, a share link that carries the loading, and a printable A4 report.
 
 It works offline after the first visit (installable PWA).
 
@@ -33,7 +35,7 @@ Signs follow the booklet: longitudinal positions from midship, **negative aft**;
 
 ## Validation
 
-Every booklet loading condition is re-calculated and compared with the printed results — see [docs/VALIDATION.md](docs/VALIDATION.md). The rules and methods behind the calculations (IMO 2008 IS Code, MARPOL Annex I Reg. 27, IACS UR S11, free-surface conventions) are summarised with sources in [docs/RULES.md](docs/RULES.md). 73 of 81 conditions agree within 2 % on every checked quantity (drafts, trim, GoM, maximum SF and BM); the eight exceptions are listed there with their reasons and are pinned by the test suite.
+Every booklet loading condition is re-calculated and compared with the printed results — see [docs/VALIDATION.md](docs/VALIDATION.md). The rules and methods behind the calculations (IMO 2008 IS Code, MARPOL Annex I Reg. 27, IACS UR S11, free-surface conventions) are summarised with sources in [docs/RULES.md](docs/RULES.md). 73 of 81 conditions agree within 2 % on every checked quantity (drafts, trim, GoM, maximum SF and BM); the eight exceptions are listed there with their reasons and are pinned by the test suite. Why the printed GZ curves of conditions with slack cargo tanks stand higher than the cross curves suggest is analysed in [docs/KN-ANALYSIS.md](docs/KN-ANALYSIS.md).
 
 ## Development
 
