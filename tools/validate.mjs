@@ -41,7 +41,7 @@ export const SF_PEAK_LIMIT = 4; // % allowed for the known shear-force peaks
 export const KNOWN_VERDICTS = {
   'typical-39': {
     criteria: ['maxGzAngle'],
-    reason: 'Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim.',
+    reason: 'Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim. The printed KN fits the actual liquid shift of the slack cargo tanks much better than the uniform GGo·sin θ the simulator applies (see docs/KN-ANALYSIS.md).',
   },
 };
 const CRITERIA_KEYS = { area30: 'area30', area40: 'area40', area3040: 'area3040', maxGzAngle: 'maxGzAngle' };

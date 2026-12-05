@@ -46,7 +46,7 @@ The simulator takes GZ from the booklet's cross-curve (KN) table at the solved d
 
 | Condition | Criterion | Simulator | Booklet | Reason |
 | --- | --- | ---: | ---: | --- |
-| LIQUID TRANSFER OPERATION COND. (MARPOL 27) | maxGzAngle | 23.109 | 26.900 | Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim. |
+| LIQUID TRANSFER OPERATION COND. (MARPOL 27) | maxGzAngle | 23.109 | 26.900 | Angle of maximum GZ 23.1° here against 26.9° printed: the printed condition KN at 30° is 10.19 m, the cross-curve table gives 9.61 m at the same draft and trim. The printed KN fits the actual liquid shift of the slack cargo tanks much better than the uniform GGo·sin θ the simulator applies (see docs/KN-ANALYSIS.md). |
 
 ## Extrapolation and balance flags
 

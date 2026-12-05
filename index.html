@@ -34,6 +34,7 @@
 
     <nav class="mode-tabs" role="tablist" aria-label="Mode">
       <button class="mode-tab" role="tab" id="tab-sim" data-mode="sim" aria-selected="true" aria-controls="view-sim">Simulator</button>
+      <button class="mode-tab" role="tab" id="tab-tools" data-mode="tools" aria-selected="false" aria-controls="view-tools">Tools</button>
       <button class="mode-tab" role="tab" id="tab-learn" data-mode="learn" aria-selected="false" aria-controls="view-learn">Learn</button>
       <button class="mode-tab" role="tab" id="tab-quiz" data-mode="quiz" aria-selected="false" aria-controls="view-quiz">Quiz</button>
     </nav>
@@ -63,6 +64,13 @@
           <input type="checkbox" id="fsm-max"> Max FSM
         </label>
       </div>
+      <div class="row gap file-actions" role="group" aria-label="Save, share and print">
+        <button class="btn" id="save-btn" type="button" aria-haspopup="dialog">Save / open…</button>
+        <button class="btn" id="share-btn" type="button" title="Copy a link that opens this loading">Copy link</button>
+        <button class="btn" id="print-btn" type="button" title="Print a report of this loading">Print</button>
+        <button class="help-btn" data-help="save" aria-label="Help: saving, sharing and printing">?</button>
+      </div>
+      <p class="note file-status" id="file-status" role="status" aria-live="polite"></p>
 
       <div class="plan-wrap">
         <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; choose a tank to edit it"></svg>
@@ -152,6 +160,10 @@
     </aside>
   </main>
 
+  <main id="view-tools" class="view view-tools" role="tabpanel" aria-labelledby="tab-tools" hidden>
+    <div id="tools-root" class="tools-root"></div>
+  </main>
+
   <main id="view-learn" class="view view-learn" role="tabpanel" aria-labelledby="tab-learn" hidden>
     <nav class="learn-toc" id="learn-toc" aria-label="Topics"></nav>
     <article class="learn-article" id="learn-article"></article>
@@ -181,6 +193,22 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="save-dialog" class="help-dialog save-dialog" aria-labelledby="save-title">
+    <form method="dialog" class="help-inner">
+      <header><h2 id="save-title">Saved conditions</h2><button class="icon-btn" value="close" aria-label="Close">×</button></header>
+      <div class="help-body">
+        <div class="row gap save-row">
+          <label class="field grow"><span>Name</span><input type="text" id="save-name" maxlength="80" autocomplete="off"></label>
+          <button class="btn btn-primary" type="button" id="save-confirm">Save current loading</button>
+        </div>
+        <p class="note">Saved in this browser only.</p>
+        <ul class="saved-list" id="saved-list" aria-label="Saved conditions"></ul>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="print-report" class="print-report" aria-hidden="true"></div>
 
   <div id="boot" class="boot" role="status">Loading ship data…</div>
 

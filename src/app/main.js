@@ -13,8 +13,25 @@ import { TOPICS, topicById } from '../edu/notes.js';
 import { createQuiz } from '../ui/quiz-view.js';
 import { registerServiceWorker } from './pwa.js';
 import { presetLabel } from './labels.js';
+import { SHARE_PARAM, decodeShare, deleteRecord, encodeShare, listSaved, restore, saveRecord, snapshot } from './persist.js';
+import { createTools } from '../ui/tools-view.js';
+import { reportHtml } from '../ui/report.js';
 
-export const VERSION = '0.2.3';
+export const VERSION = '0.3.0';
+
+/** localStorage, or a throw-away map when it is blocked (private mode, file://); `persistent` tells which. */
+function safeStorage() {
+  try {
+    const s = window.localStorage;
+    const k = '__s3d_probe';
+    s.setItem(k, '1');
+    s.removeItem(k);
+    return { storage: s, persistent: true };
+  } catch {
+    const m = new Map();
+    return { storage: { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }, persistent: false };
+  }
+}
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -67,7 +84,9 @@ async function main() {
     scn.append(o);
   }
   select.append(scn);
+  const known = (id) => conditions.some((c) => c.id === id) || SCENARIOS.some((s) => s.id === id);
   const choose = (id) => {
+    if (!known(id)) id = 'typical-04';
     pristine = true;
     if (id.startsWith('scn-')) store.loadScenario(buildScenario(model, conditions, id));
     else store.loadPreset(id);
@@ -197,6 +216,7 @@ async function main() {
   }
 
   function renderAll() {
+    if (document.body.dataset.mode === 'tools') tools.refresh();
     renderSummary($('#summary'), result);
     renderCriteria($('#criteria'), result);
     renderStrength($('#strength-summary'), result, limits());
@@ -208,7 +228,7 @@ async function main() {
     plan.update(store.fillOf, state.selectedTank);
     drawChart();
     scene?.update(result, viewOpts());
-    window.__stability3d = { result, state, model, scene }; // test hook
+    window.__stability3d = { result, state, model, scene, tools }; // test hook
   }
 
   store.on((_s, what) => {
@@ -333,10 +353,11 @@ async function main() {
 
   function setMode(mode, topic) {
     document.querySelectorAll('.mode-tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
-    for (const m of ['sim', 'learn', 'quiz']) $(`#view-${m}`).hidden = m !== mode;
+    for (const m of ['sim', 'tools', 'learn', 'quiz']) $(`#view-${m}`).hidden = m !== mode;
     document.body.dataset.mode = mode;
     if (mode === 'learn' && topic) showTopic(topic);
     if (mode === 'quiz') quiz.ensure();
+    if (mode === 'tools') tools.refresh();
     if (mode === 'sim') {
       scene?.resize();
       drawChart();
@@ -344,9 +365,143 @@ async function main() {
   }
   document.querySelectorAll('.mode-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
+  // ── Save, share and print ─────────────────────────────────────────────
+  const { storage, persistent } = safeStorage();
+  const fileStatus = $('#file-status');
+  const say = (text) => {
+    fileStatus.textContent = text;
+  };
+  const conditionName = () => {
+    const { recordName, recordClean } = store.state;
+    if (recordName) return recordClean ? recordName : `${recordName} (edited)`;
+    const opt = select.selectedOptions?.[0];
+    const base = opt && select.value ? opt.textContent : 'Custom loading';
+    return pristine ? base : `${base} (edited)`;
+  };
+  function openRecord(rec, how) {
+    let r;
+    try {
+      r = restore(model, rec, conditions, SCENARIOS.map((s) => s.id));
+    } catch (err) {
+      say(err.message);
+      return false;
+    }
+    pristine = false;
+    store.loadRecord(r);
+    select.value = r.presetId && [...select.options].some((o) => o.value === r.presetId) ? r.presetId : '';
+    $('#fsm-max').checked = state.fsmMode === 'max';
+    const notes = [];
+    if (r.capped) notes.push(`${r.capped} tank${r.capped > 1 ? 's' : ''} capped at the filling limit`);
+    if (r.dropped.length) notes.push(`${r.dropped.length} unknown tank${r.dropped.length > 1 ? 's' : ''} ignored`);
+    if (r.droppedConstants) notes.push(`${r.droppedConstants} implausible constant${r.droppedConstants > 1 ? 's' : ''} ignored`);
+    say(`${how} “${r.name}”${notes.length ? ` — ${notes.join(', ')}` : ''}.`);
+    return true;
+  }
+
+  const saveDialog = $('#save-dialog');
+  const savedList = $('#saved-list');
+  function renderSaved() {
+    const list = listSaved(storage);
+    savedList.innerHTML = list.length ? '' : '<li class="saved-empty">Nothing saved yet.</li>';
+    for (const rec of list) {
+      const li = document.createElement('li');
+      li.className = 'saved-item';
+      const when = rec.savedAt ? new Date(rec.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+      li.innerHTML = '<span class="saved-name"></span><span class="saved-when"></span><span class="saved-actions"><button class="btn btn-small" type="button" data-act="open">Open</button><button class="btn btn-small btn-ghost" type="button" data-act="delete">Delete</button></span>';
+      li.querySelector('.saved-name').textContent = rec.name;
+      li.querySelector('.saved-when').textContent = when;
+      li.querySelector('[data-act="open"]').setAttribute('aria-label', `Open ${rec.name}`);
+      li.querySelector('[data-act="delete"]').setAttribute('aria-label', `Delete ${rec.name}`);
+      li.querySelector('[data-act="open"]').addEventListener('click', () => {
+        if (openRecord(rec, 'Opened')) saveDialog.close();
+      });
+      li.querySelector('[data-act="delete"]').addEventListener('click', () => {
+        deleteRecord(storage, rec.name);
+        renderSaved();
+      });
+      savedList.append(li);
+    }
+  }
+  $('#save-btn').addEventListener('click', () => {
+    $('#save-name').value = conditionName();
+    renderSaved();
+    saveDialog.showModal();
+    $('#save-name').select();
+  });
+  const doSave = () => {
+    const name = $('#save-name').value.trim() || conditionName();
+    try {
+      saveRecord(storage, snapshot(state, name));
+      store.nameRecord(name);
+      say(persistent ? `Saved “${name}”.` : `Saved “${name}” for this session only: browser storage is blocked, so it is lost when the page closes.`);
+    } catch {
+      say('Could not save: browser storage is full or blocked.');
+    }
+    renderSaved();
+  };
+  $('#save-confirm').addEventListener('click', doSave);
+  $('#save-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      doSave();
+    }
+  });
+
+  const shareUrl = () => {
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set(SHARE_PARAM, encodeShare(model, snapshot(state, conditionName())));
+    return url.toString();
+  };
+  $('#share-btn').addEventListener('click', async () => {
+    const url = shareUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      say('Link copied. Anyone who opens it gets this loading.');
+    } catch {
+      window.prompt('Copy this link:', url);
+    }
+  });
+
+  const printRoot = $('#print-report');
+  const fillReport = () => {
+    if (!result) return;
+    printRoot.innerHTML = reportHtml(model, result, { name: conditionName(), limits: limits(), version: VERSION, url: location.origin + location.pathname });
+  };
+  window.addEventListener('beforeprint', fillReport);
+  $('#print-btn').addEventListener('click', () => {
+    fillReport();
+    window.print();
+  });
+
+  // ── Tools ─────────────────────────────────────────────────────────────
+  const tools = createTools($('#tools-root'), model, store, {
+    getResult: () => result,
+    onTopic: openHelp,
+    storage,
+    onLoaded: () => {
+      pristine = false;
+      $('#fsm-max').checked = state.fsmMode === 'max';
+    },
+  });
+  const sequenceLoad = $('#tools-root');
+  sequenceLoad.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act="load"]')) select.value = state.presetId && [...select.options].some((o) => o.value === state.presetId) ? state.presetId : '';
+  });
+
   // ── Start ─────────────────────────────────────────────────────────────
-  const initial = new URLSearchParams(location.search).get('condition') ?? 'typical-04';
-  choose(conditions.some((c) => c.id === initial) || initial.startsWith('scn-') ? initial : 'typical-04');
+  const params = new URLSearchParams(location.search);
+  const initial = params.get('condition') ?? 'typical-04';
+  choose(known(initial) ? initial : 'typical-04');
+  if (params.has(SHARE_PARAM)) {
+    try {
+      openRecord(decodeShare(model, params.get(SHARE_PARAM)), 'Opened shared condition');
+    } catch (err) {
+      say(`${err.message}: showing the default condition.`);
+    }
+  }
+  if (params.get('mode') === 'tools') setMode('tools');
   boot.remove();
   document.body.classList.add('ready');
   registerServiceWorker();

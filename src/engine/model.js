@@ -14,6 +14,18 @@ export const slug = (name) =>
 /** Groups that use the actual free-surface inertia at the current level. */
 const ACTUAL_FSM_GROUPS = new Set(['cargo', 'ballast']);
 
+/**
+ * One column of a downflooding table (6.3). A blank row (nothing immerses within the calculated
+ * range) is not a measured 90°: only printed angles are kept, and lookups beyond them hold the
+ * nearest printed angle, which is on the low (conservative) side. 90 when a column is blank.
+ */
+function floodColumn(rows, key) {
+  const kept = rows.filter((r) => Number.isFinite(r[key]));
+  if (!kept.length) return { drafts: [rows[0].draft, rows[rows.length - 1].draft], values: [90, 90] };
+  if (kept.length === 1) return { drafts: [kept[0].draft, kept[0].draft + 1], values: [kept[0][key], kept[0][key]] };
+  return { drafts: kept.map((r) => r.draft), values: kept.map((r) => r[key]) };
+}
+
 function frameLookup(frames) {
   const list = frames.frames;
   const nums = list.map((f) => f.frame);
@@ -91,7 +103,8 @@ export function buildModel(data) {
     trims: downflooding.tables.map((t) => t.trim),
     tables: downflooding.tables.map((t) => ({
       drafts: t.rows.map((r) => r.draft),
-      fan: t.rows.map((r) => (r.fan === null ? 90 : r.fan)),
+      fan: floodColumn(t.rows, 'fan'),
+      deckEdge: floodColumn(t.rows, 'deckEdge'),
     })),
   };
 

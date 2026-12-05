@@ -13,8 +13,17 @@ export function knAt(model, draft, trim, angle) {
 
 /** Pump-room fan (downflooding) angle in degrees; 90 when it does not immerse. */
 export function floodAngle(model, draft, trim) {
+  return floodTable(model, 'fan', draft, trim);
+}
+
+/** Deck-edge immersion angle in degrees (booklet 6.3); 90 when it does not immerse. */
+export function deckEdgeAngle(model, draft, trim) {
+  return floodTable(model, 'deckEdge', draft, trim);
+}
+
+function floodTable(model, key, draft, trim) {
   const f = model.flood;
-  const byTrim = f.tables.map((t) => lerpClamped(t.drafts, t.fan, draft));
+  const byTrim = f.tables.map((t) => lerpClamped(t[key].drafts, t[key].values, draft));
   const lo = bracket(f.trims, trim);
   if (trim <= f.trims[0]) return byTrim[0];
   if (trim >= f.trims[f.trims.length - 1]) return byTrim[byTrim.length - 1];
