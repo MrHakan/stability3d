@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { buildModel, compute } from '../../src/engine/index.js';
 import { presetFromBooklet } from '../../src/engine/presets.js';
 import { presetLabel } from '../../src/app/labels.js';
-import { createStore, defaultSgFor } from '../../src/app/store.js';
+import { createStore, defaultSgFor, maxFillFor } from '../../src/app/store.js';
 import { siteFiles } from '../../tools/site.mjs';
 import { existsSync } from 'node:fs';
 import { SCENARIOS, buildScenario } from '../../src/edu/scenarios.js';
@@ -135,6 +135,34 @@ test('labels: booklet titles become readable English labels', () => {
   assert.equal(presetLabel('IMO BALLAST COND.'), 'IMO ballast');
   assert.match(presetLabel('SEG.1+2 LOADED HALF COND.'), /^Segregation 1\+2 loaded — half voyage$/);
   for (const c of conditions) assert.ok(presetLabel(c.title).length > 3, c.title);
+});
+
+test('store: cargo tanks are loaded to at most 98 %, other tanks to 100 %', () => {
+  const store = createStore(model, conditions);
+  assert.equal(maxFillFor(model.tankById.get('no-3-c-o-t-p')), 98);
+  assert.equal(maxFillFor(model.tankById.get('slop-tank-p')), 98);
+  assert.equal(maxFillFor(model.tankById.get('no-3-w-b-t-p')), 100);
+  store.setTankFill('no-3-c-o-t-p', 100);
+  assert.ok(Math.abs(store.fillOf('no-3-c-o-t-p') - 98) < 1e-9);
+  store.setTankFill('slop-tank-s', 99.5);
+  assert.ok(Math.abs(store.fillOf('slop-tank-s') - 98) < 1e-9);
+  store.setTankFill('no-3-w-b-t-p', 100);
+  assert.ok(Math.abs(store.fillOf('no-3-w-b-t-p') - 100) < 1e-9);
+  store.setGroupFill('cargo', 100);
+  for (const t of model.tanks.filter((x) => x.group === 'cargo')) assert.ok(Math.abs(store.fillOf(t.id) - 98) < 1e-9, t.id);
+  store.setGroupFill('ballast', 100);
+  for (const t of model.tanks.filter((x) => x.group === 'ballast')) assert.ok(Math.abs(store.fillOf(t.id) - 100) < 1e-9, t.id);
+  // Booklet conditions load as printed: the emergency ballast cases press No.4 cargo tanks full of sea water.
+  store.loadPreset('typical-10');
+  assert.ok(store.fillOf('no-4-c-o-t-p') > 99.9);
+  // Scenarios and quiz conditions stay within the cargo limit.
+  for (const { id: sid } of SCENARIOS) {
+    const scn = buildScenario(model, conditions, sid);
+    for (const [id, e] of Object.entries(scn.tanks)) {
+      const t = model.tankById.get(id);
+      if (t.group === 'cargo') assert.ok((e.volume / t.capacity) * 100 <= 98 + 1e-9, `${sid} ${id}`);
+    }
+  }
 });
 
 test('store: editing tanks emits and keeps densities', () => {

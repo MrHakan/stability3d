@@ -91,6 +91,17 @@ await step('editing a tank changes the result and hides the booklet comparison',
   assert(await page.locator('#booklet-compare details').count() === 0, 'comparison hidden after editing');
 });
 
+await step('cargo tanks stop at 98 %, ballast tanks can be pressed full', async () => {
+  assert((await page.locator('#fill-no-2-c-o-t-p').getAttribute('max')) === '98', 'cargo slider max');
+  assert((await page.locator('#fill-no-2-w-b-t-p').getAttribute('max')) === '100', 'ballast slider max');
+  const chips = await page.locator('.tank-group[data-group="cargo"] .group-all .chip').allTextContents();
+  assert(!chips.includes('100 %') && chips.includes('98 %'), `cargo chips: ${chips.join(', ')}`);
+  const slider = page.locator('#fill-no-2-c-o-t-p');
+  await slider.focus();
+  await page.keyboard.press('End');
+  await page.waitForFunction(() => /^98(\.0)? %$/.test(document.querySelector('#fill-no-2-c-o-t-p-out')?.textContent.trim()), null, { timeout: 5000 });
+});
+
 await step('clicking a tank on the plan selects its row', async () => {
   await page.locator('#tank-plan [data-id="no-3-w-b-t-s"]').click();
   await page.waitForTimeout(200);

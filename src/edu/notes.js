@@ -9,7 +9,7 @@ export const TOPICS = [
 <p>The ship's <strong>displacement</strong> Δ is the lightweight plus everything on board (the <strong>deadweight</strong>): cargo, ballast, fuel, lubricating oil, fresh water and constants such as stores and crew.</p>
 <p>For every tank the simulator reads the booklet sounding table at the chosen volume to get the weight (volume × density), the centroid (LCG, TCG, VCG) and the transverse moment of inertia of the free surface.</p>
 <div class="formula">Δ = Σ wᵢ &nbsp;&nbsp; LCG = Σ wᵢ·xᵢ / Δ &nbsp;&nbsp; KG = Σ wᵢ·zᵢ / Δ &nbsp;&nbsp; TCG = Σ wᵢ·yᵢ / Δ</div>
-<p>Cargo tanks are normally loaded to 98 % to leave room for thermal expansion. The booklet's typical conditions (ballast, homogeneous full load, segregated loads) are available from the <em>Condition</em> menu; any of them can be edited tank by tank.</p>`,
+<p>Cargo tanks are loaded to at most 98 %: the 2 % ullage leaves room for thermal expansion of the oil, and the tank sliders stop there. Ballast and other tanks can be pressed full. The booklet's emergency ballast conditions fill the No.4 cargo tanks completely with sea water; they load as printed. The booklet's typical conditions (ballast, homogeneous full load, segregated loads) are available from the <em>Condition</em> menu; any of them can be edited tank by tank.</p>`,
   },
   {
     id: 'hydrostatics',
