@@ -168,7 +168,8 @@ await step('help dialog opens and links to Learn', async () => {
   assert(await page.locator('#help-dialog[open]').count() === 1, 'dialog open');
   assert((await page.locator('#help-body').innerText()).includes('0.055'), 'IMO criteria text');
   await page.click('#help-open-learn');
-  await page.waitForTimeout(200);
+  // Wait for the view switch instead of a fixed pause (a 200 ms sleep was flaky on CI runners).
+  await page.waitForSelector('#view-learn:not([hidden])', { timeout: 5000 });
   assert(await page.locator('#view-learn:not([hidden])').count() === 1, 'Learn view shown');
   assert(await page.locator('#view-sim[hidden]').count() === 1, 'simulator hidden');
 });
