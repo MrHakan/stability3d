@@ -616,3 +616,71 @@ export function drawGz(canvas, result) {
   const peakX = Math.max(box.x + 28, Math.min(box.x + box.w - 28, mx));
   haloText(ctx, t.bg, peakTxt, peakX, peakAbove ? my - 7 : my + 8);
 }
+
+/**
+ * Weather criterion: GZ curve with the steady (lw1) and gust (lw2) wind levers, the roll back to
+ * windward and the two areas a and b of IS Code 2.3. gz(φ) gives GZ at any heel (negative = windward).
+ */
+export function drawWeather(canvas, w, gz) {
+  const t = theme(canvas);
+  const { ctx, w: W, h: H } = setup(canvas);
+  if (W < 60 || H < 80) return;
+  const pad = { l: 50, r: 12, t: 6, b: 24 };
+  const start = w.phi0 === null ? -20 : w.phi0 - w.phi1;
+  const x0 = Math.floor(Math.min(-5, start - 3) / 5) * 5;
+  const x1 = Math.max(50, Math.ceil((w.phi2 + 5) / 10) * 10);
+  const xs = [];
+  for (let a = x0; a <= x1 + 1e-9; a += 0.25) xs.push(a);
+  const ys = xs.map(gz);
+  const legendItems = [
+    { label: 'GZ', color: t.load },
+    { label: `lw1 ${w.lw1.toFixed(3)} m`, color: t.sf, dash: true },
+    { label: `lw2 ${w.lw2.toFixed(3)} m`, color: t.bm },
+    ...(w.areaA !== null ? [{ label: `a ${w.areaA.toFixed(3)} m·rad`, color: t.area2, stroke: t.bm, fill: true }] : []),
+    { label: `b ${w.areaB.toFixed(3)} m·rad`, color: t.area1, stroke: t.sf, fill: true },
+  ];
+  const legendH = drawLegendBar(ctx, t, pad.l, pad.t, W - pad.l - pad.r, legendItems);
+  const titleH = 16;
+  const box = { x: pad.l, y: pad.t + legendH + titleH, w: W - pad.l - pad.r, h: Math.max(50, H - pad.t - legendH - titleH - pad.b) };
+  const yMax = Math.max(0.5, ...ys) * 1.15;
+  const yMin = Math.min(0, ...ys) * 1.1;
+  const ticks = [];
+  for (let a = Math.ceil(x0 / 10) * 10; a <= x1; a += 10) ticks.push({ x: a, label: `${a}°`, priority: a % 20 === 0 ? 1 : 2 });
+  const p = panel(ctx, t, box, [x0, x1], [yMin, yMax], { title: 'Righting and wind heeling levers (m)', xTicks: ticks, xAxisLabel: 'Heel' });
+
+  const shade = (a, b, color, upper) => {
+    if (!(b > a)) return;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(p.sx(a), p.sy(w.lw2));
+    for (let x = a; x <= b + 1e-9; x += 0.25) ctx.lineTo(p.sx(x), p.sy(upper ? Math.max(gz(x), w.lw2) : Math.min(gz(x), w.lw2)));
+    ctx.lineTo(p.sx(b), p.sy(w.lw2));
+    ctx.closePath();
+    ctx.fill();
+  };
+  if (w.rise !== null && w.areaA !== null) shade(start, w.rise, t.area2, false);
+  if (w.rise !== null) shade(w.rise, w.phi2, t.area1, true);
+
+  line(ctx, p.sx, p.sy, [x0, x1], [w.lw1, w.lw1], t.sf, 1.2, [4, 3]);
+  line(ctx, p.sx, p.sy, [x0, x1], [w.lw2, w.lw2], t.bm, 1.4);
+  line(ctx, p.sx, p.sy, xs, ys, t.load, 1.8);
+
+  ctx.font = t.font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const marks = [
+    ...(w.phi0 !== null ? [{ a: w.phi0, label: `φ0 ${w.phi0.toFixed(1)}°`, color: t.sf }] : []),
+    ...(w.phi0 !== null ? [{ a: start, label: `φ0−φ1 ${start.toFixed(1)}°`, color: t.bm }] : []),
+    { a: w.phi2, label: `φ2 ${w.phi2.toFixed(1)}°`, color: t.err },
+  ];
+  marks.forEach((m, i) => {
+    ctx.strokeStyle = m.color;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(Math.round(p.sx(m.a)) + 0.5, box.y);
+    ctx.lineTo(Math.round(p.sx(m.a)) + 0.5, box.y + box.h);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    haloText(ctx, t.bg, m.label, p.sx(m.a), box.y + 3 + (i % 2) * 13);
+  });
+}

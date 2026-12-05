@@ -26,6 +26,24 @@ export function defaultSgFor(tank) {
 /** Cargo tanks keep 2 % ullage for thermal expansion of the oil; other tanks may be pressed full. */
 export const CARGO_MAX_FILL = 98;
 
+/**
+ * Volume capped at the tank's fill limit. A volume matching the booklet condition it came from
+ * (within FILL_TOLERANCE % of capacity, the rounding of a share link) loads as printed, like the
+ * presets do — some printed tanks read 98.003 % or more from rounded weights.
+ */
+export const FILL_TOLERANCE = 0.01;
+export function capVolume(tank, volume, printed = null) {
+  const v = Math.max(0, volume);
+  if (Number.isFinite(printed) && Math.abs(v - printed) <= (FILL_TOLERANCE / 100) * tank.capacity) return v;
+  return Math.min(v, (maxFillFor(tank) / 100) * tank.capacity);
+}
+
+/** Tank states of the booklet condition a record was built from ({} for scenarios and blank loadings). */
+export function printedTanks(model, conditions, presetId) {
+  const rec = presetId ? conditions?.find((c) => c.id === presetId) : null;
+  return rec ? presetFromBooklet(model, rec).tanks : {};
+}
+
 /** Highest filling (% of capacity) the user can set for a tank. Booklet conditions load as printed. */
 export function maxFillFor(tank) {
   return tank.group === 'cargo' ? CARGO_MAX_FILL : 100;
@@ -70,6 +88,38 @@ export function createStore(model, conditions) {
     state.presetId = scn.id;
     state.tanks = scn.tanks;
     state.constants = scn.constants ?? state.constants;
+    emit('condition');
+  }
+
+  /**
+   * Load a restored record (persist.restore) or another prepared condition. Fills are capped here
+   * too, so no input path can put more than 98 % into a cargo tank.
+   */
+  function loadRecord(rec) {
+    const tanks = {};
+    const printed = printedTanks(model, conditions, rec.presetId);
+    for (const [id, t] of Object.entries(rec.tanks ?? {})) {
+      const tank = model.tankById.get(id);
+      if (!tank) continue;
+      const entry = { ...t, volume: capVolume(tank, t.volume, printed[id]?.volume) };
+      if (entry.volume < t.volume) delete entry.fsm;
+      tanks[id] = entry;
+    }
+    state.presetId = rec.presetId ?? null;
+    state.tanks = tanks;
+    state.constants = rec.constants ?? [];
+    state.fsmMode = rec.fsmMode === 'max' ? 'max' : 'actual';
+    emit('condition');
+  }
+
+  /** Set a tank from a volume and density (ullage tool); the 98 % cargo cap applies. */
+  function setTankVolume(id, volume, sg) {
+    const tank = model.tankById.get(id);
+    if (!tank || !(volume >= 0)) return;
+    const prev = state.tanks[id];
+    const density = sg > 0 ? sg : prev?.sg ?? defaultSgFor(tank);
+    const max = (maxFillFor(tank) / 100) * tank.capacity;
+    state.tanks[id] = { volume: Math.min(volume, max), sg: density, sgSet: sg > 0 || !!prev?.sgSet };
     emit('condition');
   }
 
@@ -133,11 +183,23 @@ export function createStore(model, conditions) {
     return e && t ? (e.volume / t.capacity) * 100 : 0;
   }
 
+  /** Booklet condition as store state, without loading it. */
+  function presetCondition(id) {
+    const rec = conditions.find((c) => c.id === id);
+    if (!rec) return null;
+    const cond = presetFromBooklet(model, rec);
+    return { tanks: cond.tanks, constants: cond.constants };
+  }
+
   return {
     state,
+    conditions,
     on: (fn) => listeners.add(fn),
+    presetCondition,
     loadPreset,
     loadScenario,
+    loadRecord,
+    setTankVolume,
     setTankFill,
     setTankSg,
     setGroupFill,

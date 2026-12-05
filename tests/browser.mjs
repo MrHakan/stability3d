@@ -185,6 +185,93 @@ await step('quiz asks, answers and loads the case', async () => {
   assert((await app()).preset === 'quiz', 'quiz condition loaded');
 });
 
+await step('tools: draft survey reads the simulated marks back', async () => {
+  await page.click('#tab-sim');
+  await page.selectOption('#preset-select', 'typical-13');
+  await page.waitForFunction(() => window.__stability3d?.state?.presetId === 'typical-13', null, { timeout: 10000 });
+  await page.waitForTimeout(150);
+  await page.click('#tab-tools');
+  assert(await page.locator('#view-tools:not([hidden])').count() === 1, 'Tools view shown');
+  await page.click('#sv-from-sim');
+  const text = await page.locator('#sv-out').innerText();
+  const disp = await page.evaluate(() => window.__stability3d.result.float.displacement);
+  const m = text.match(/Displacement, trimmed tables\s*([\d,.]+)/);
+  assert(m, 'trimmed-table displacement shown');
+  assert(Math.abs(Number(m[1].replace(/,/g, '')) - disp) < disp * 0.001, `survey ${m[1]} vs ${disp}`);
+  await page.click('#sv-example');
+  // Booklet reference 1 prints 41,198.6 t; the trimmed tables give 41,203 t from the rounded readings.
+  assert(/Displacement, trimmed tables\s*41,(19|20)\d\.\d/.test(await page.locator('#sv-out').innerText()), 'booklet example ≈ 41,200 t');
+});
+
+await step('tools: ullage loads a tank and stops at 98 %', async () => {
+  await page.click('#tool-tab-ullage');
+  await page.selectOption('#ul-tank', 'no-3-c-o-t-p');
+  await page.fill('#ul-ullage', '0.1');
+  await page.locator('#ul-ullage').dispatchEvent('input');
+  assert((await page.locator('#ul-out').innerText()).includes('filling limit'), 'over-limit warning');
+  await page.click('#ul-apply');
+  await page.waitForFunction(() => {
+    const s = window.__stability3d;
+    const t = s.model.tankById.get('no-3-c-o-t-p');
+    return Math.abs(s.state.tanks['no-3-c-o-t-p'].volume / t.capacity - 0.98) < 1e-9;
+  }, null, { timeout: 5000 });
+  assert((await page.locator('#ul-applied').innerText()).includes('capped at 98 %'), 'capped message');
+});
+
+await step('tools: sequence example and weather criterion render', async () => {
+  await page.click('#tool-tab-sequence');
+  await page.click('#sq-example');
+  assert(await page.locator('.seq-table tbody tr').count() === 1 + 2 * 4, 'three steps with three stages between each');
+  assert((await page.locator('.seq-verdict').innerText()).includes('Sequence OK'), 'sequence verdict');
+  await page.click('#tool-tab-weather');
+  await page.waitForSelector('#wx-out table');
+  assert((await page.locator('#wx-out').innerText()).includes('Area b'), 'weather table');
+  await page.screenshot({ path: `${OUT}/04-tools-weather.png`, fullPage: false });
+});
+
+await step('save, open and share a condition', async () => {
+  await page.click('#tab-sim');
+  await page.selectOption('#preset-select', 'typical-20');
+  await page.waitForFunction(() => window.__stability3d?.state?.presetId === 'typical-20', null, { timeout: 10000 });
+  await page.waitForTimeout(150);
+  const disp = await page.evaluate(() => window.__stability3d.result.float.displacement);
+  await page.click('#save-btn');
+  await page.fill('#save-name', 'Browser test');
+  await page.click('#save-confirm');
+  assert(await page.locator('.saved-item').filter({ hasText: 'Browser test' }).count() === 1, 'saved in the list');
+  await page.click('#save-dialog .icon-btn');
+  await page.click('#empty-btn');
+  await page.waitForFunction((d) => Math.abs(window.__stability3d.result.float.displacement - d) > 1000, disp, { timeout: 5000 });
+  await page.click('#save-btn');
+  await page.locator('.saved-item').filter({ hasText: 'Browser test' }).locator('[data-act="open"]').click();
+  await page.waitForFunction((d) => Math.abs(window.__stability3d.result.float.displacement - d) < 0.01, disp, { timeout: 5000 });
+  const code = await page.evaluate(async () => {
+    const { encodeShare, snapshot } = await import('./src/app/persist.js');
+    const s = window.__stability3d;
+    return encodeShare(s.model, snapshot(s.state, 'Shared'));
+  });
+  const p2 = await context.newPage();
+  await p2.goto(`${base}?c=${code}`);
+  await p2.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  await p2.waitForTimeout(200);
+  const d2 = await p2.evaluate(() => window.__stability3d.result.float.displacement);
+  assert(Math.abs(d2 - disp) < disp * 0.0005, `shared ${d2} vs ${disp}`);
+  assert((await p2.locator('#file-status').innerText()).includes('Shared'), 'status names the shared condition');
+  await p2.goto(`${base}?c=%25%25bad`);
+  await p2.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  assert((await p2.locator('#file-status').innerText()).includes('Damaged share link'), 'damaged link reported');
+  await p2.close();
+});
+
+await step('print report is filled before printing', async () => {
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  const html = await page.locator('#print-report').innerHTML();
+  assert(html.includes('Intact stability') && html.includes('Longitudinal strength'), 'report sections');
+  await page.emulateMedia({ media: 'print' });
+  await page.screenshot({ path: `${OUT}/05-print.png`, fullPage: true });
+  await page.emulateMedia({ media: 'screen' });
+});
+
 await step('works offline after the first visit', async () => {
   await page.goto(base);
   await page.waitForFunction(() => navigator.serviceWorker?.controller || navigator.serviceWorker?.ready, null, { timeout: 15000 });

@@ -1,7 +1,7 @@
 // Offline cache for Stability 3D. Bump VERSION on every release; the CI check verifies that
 // every shipped module, data file and asset is listed in PRECACHE.
 
-const VERSION = 'stability3d-v0.2.3';
+const VERSION = 'stability3d-v0.3.0';
 
 const PRECACHE = [
   './',
@@ -26,22 +26,27 @@ const PRECACHE = [
   './src/app/data.js',
   './src/app/labels.js',
   './src/app/main.js',
+  './src/app/persist.js',
   './src/app/pwa.js',
   './src/app/store.js',
   './src/edu/notes.js',
   './src/edu/quiz.js',
   './src/edu/scenarios.js',
   './src/edu/sentences.js',
+  './src/engine/cargo.js',
   './src/engine/condition.js',
   './src/engine/hydrostatics.js',
   './src/engine/index.js',
   './src/engine/interp.js',
   './src/engine/model.js',
   './src/engine/presets.js',
+  './src/engine/sequence.js',
   './src/engine/stability.js',
   './src/engine/strength.js',
+  './src/engine/survey.js',
   './src/engine/units.js',
   './src/engine/wave.js',
+  './src/engine/weather.js',
   './src/scene/geometry.js',
   './src/scene/scene.js',
   './src/ui/charts.js',
@@ -49,7 +54,9 @@ const PRECACHE = [
   './src/ui/plan.js',
   './src/ui/points.js',
   './src/ui/quiz-view.js',
+  './src/ui/report.js',
   './src/ui/results.js',
+  './src/ui/tools-view.js',
   './vendor/three/three.module.min.js',
   './vendor/three/three.core.min.js',
   './vendor/three/addons/controls/OrbitControls.js',

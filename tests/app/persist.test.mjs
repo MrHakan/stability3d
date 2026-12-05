@@ -1,0 +1,198 @@
+// Unit tests for saving, sharing and restoring loading conditions.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildModel } from '../../src/engine/index.js';
+import { presetFromBooklet } from '../../src/engine/presets.js';
+import { createStore } from '../../src/app/store.js';
+import {
+  FORMAT,
+  STORAGE_KEY,
+  decodeShare,
+  deleteRecord,
+  encodeShare,
+  SEQUENCE_KEY,
+  listSaved,
+  listSequence,
+  restore,
+  saveSequence,
+  saveRecord,
+  snapshot,
+} from '../../src/app/persist.js';
+import { compute } from '../../src/engine/index.js';
+import { reportHtml, worstStrength } from '../../src/ui/report.js';
+import { TOPICS, topicById } from '../../src/edu/notes.js';
+import { loadConditions, loadData } from '../engine/load-data.mjs';
+
+const model = buildModel(loadData());
+const conditions = loadConditions();
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} vs ${b} (±${tol})`);
+
+function memoryStorage() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), map: m };
+}
+
+function loadedStore(id = 'typical-13') {
+  const store = createStore(model, conditions);
+  store.loadPreset(id);
+  return store;
+}
+
+test('persist: snapshot → restore round trip keeps tanks, densities, printed FSM and constants', () => {
+  const store = loadedStore();
+  store.setTankSg('no-1-c-o-t-p', 0.871);
+  const snap = snapshot(store.state, 'Voyage 12 departure', '2026-12-05T10:00:00.000Z');
+  assert.equal(snap.format, FORMAT);
+  assert.equal(snap.presetId, 'typical-13');
+  const back = restore(model, JSON.parse(JSON.stringify(snap)), conditions);
+  assert.equal(back.name, 'Voyage 12 departure');
+  assert.equal(back.capped, 0);
+  assert.deepEqual(back.dropped, []);
+  for (const [id, t] of Object.entries(snap.tanks)) {
+    near(back.tanks[id].volume, t.volume, 1e-9, id);
+    assert.equal(back.tanks[id].sg, t.sg);
+    assert.equal(back.tanks[id].fsm, t.fsm);
+  }
+  assert.equal(back.tanks['no-1-c-o-t-p'].sg, 0.871);
+  assert.equal(back.constants.length, store.state.constants.length);
+});
+
+test('persist: restored fills obey the 98 % cargo cap and unknown tanks are dropped', () => {
+  const cot = model.tankById.get('no-2-c-o-t-p');
+  const wbt = model.tankById.get('no-2-w-b-t-p');
+  const rec = {
+    format: FORMAT,
+    version: 1,
+    name: 'Overfilled',
+    tanks: {
+      'no-2-c-o-t-p': { volume: cot.capacity, sg: 0.85, fsm: 123 },
+      'no-2-w-b-t-p': { volume: wbt.capacity, sg: 1.025 },
+      'no-such-tank': { volume: 10, sg: 1 },
+      'slop-tank-p': { volume: 'lots', sg: 1 },
+    },
+    constants: [{ name: 'Stores', weight: 200, lcg: -100, vcg: 15 }, { name: 'bad' }],
+  };
+  const r = restore(model, rec);
+  near(r.tanks['no-2-c-o-t-p'].volume, 0.98 * cot.capacity, 1e-9);
+  assert.equal(r.tanks['no-2-c-o-t-p'].fsm, undefined, 'a capped tank loses its printed FSM');
+  near(r.tanks['no-2-w-b-t-p'].volume, wbt.capacity, 1e-9);
+  assert.equal(r.capped, 1);
+  assert.deepEqual(r.dropped.sort(), ['no-such-tank', 'slop-tank-p']);
+  assert.equal(r.constants.length, 1);
+  assert.equal(r.constants[0].tcg, 0);
+  for (const bad of [null, {}, { format: FORMAT, version: 2, tanks: {} }, { format: 'x', version: 1, tanks: {} }]) {
+    assert.throws(() => restore(model, bad), /Not a Stability 3D loading condition/);
+  }
+});
+
+test('persist: booklet volumes over the cap load as printed only while they match the booklet', () => {
+  // The emergency-ballast condition fills NO.4 cargo tanks to 100 %; a lube tank reads 101 %.
+  const store = loadedStore('typical-10');
+  const snap = snapshot(store.state, 'Emergency ballast');
+  const same = restore(model, snap, conditions);
+  assert.equal(same.capped, 0);
+  near(same.tanks['no-4-c-o-t-p'].volume, snap.tanks['no-4-c-o-t-p'].volume, 1e-9);
+  const orphan = restore(model, { ...snap, presetId: null }, conditions);
+  assert.ok(orphan.capped >= 2, 'without the booklet condition the cap applies');
+  const s2 = createStore(model, conditions);
+  s2.loadRecord(same);
+  near(s2.fillOf('no-4-c-o-t-p'), store.fillOf('no-4-c-o-t-p'), 1e-9);
+  s2.loadRecord({ ...same, presetId: null });
+  near(s2.fillOf('no-4-c-o-t-p'), 98, 1e-9);
+});
+
+test('persist: store.loadRecord and setTankVolume cap cargo at 98 %', () => {
+  const store = createStore(model, conditions);
+  const cot = model.tankById.get('no-4-c-o-t-s');
+  store.loadRecord({ presetId: null, tanks: { 'no-4-c-o-t-s': { volume: cot.capacity, sg: 0.9, fsm: 5 } }, constants: [], fsmMode: 'max' });
+  near(store.fillOf('no-4-c-o-t-s'), 98, 1e-9);
+  assert.equal(store.state.tanks['no-4-c-o-t-s'].fsm, undefined);
+  assert.equal(store.state.fsmMode, 'max');
+  store.setTankVolume('no-4-c-o-t-s', cot.capacity * 2, 0.8123);
+  near(store.fillOf('no-4-c-o-t-s'), 98, 1e-9);
+  assert.equal(store.state.tanks['no-4-c-o-t-s'].sg, 0.8123);
+  store.setTankVolume('no-4-c-o-t-s', 1000, 0);
+  near(store.state.tanks['no-4-c-o-t-s'].volume, 1000, 1e-9);
+  assert.equal(store.state.tanks['no-4-c-o-t-s'].sg, 0.8123, 'density kept when none is given');
+  store.setTankVolume('no-4-c-o-t-s', -5, 0.9);
+  near(store.state.tanks['no-4-c-o-t-s'].volume, 1000, 1e-9, 'negative volume ignored');
+});
+
+test('persist: saved list in storage — newest first, same name replaces, delete, damaged store', () => {
+  const storage = memoryStorage();
+  assert.deepEqual(listSaved(storage), []);
+  const store = loadedStore();
+  saveRecord(storage, snapshot(store.state, 'A', '2026-12-01T00:00:00Z'));
+  saveRecord(storage, snapshot(store.state, 'B', '2026-12-03T00:00:00Z'));
+  saveRecord(storage, snapshot(store.state, 'A', '2026-12-04T00:00:00Z'));
+  assert.deepEqual(
+    listSaved(storage).map((r) => r.name),
+    ['A', 'B'],
+  );
+  deleteRecord(storage, 'A');
+  assert.deepEqual(
+    listSaved(storage).map((r) => r.name),
+    ['B'],
+  );
+  storage.setItem(STORAGE_KEY, '{not json');
+  assert.deepEqual(listSaved(storage), []);
+});
+
+test('persist: share code round trip (fills to 0.01 %, densities, constants, unicode name)', () => {
+  const store = loadedStore('typical-20');
+  const snap = snapshot(store.state, 'Çıkış – yük ✓');
+  const code = encodeShare(model, snap);
+  assert.match(code, /^[A-Za-z0-9_-]+$/, 'URL-safe');
+  const back = decodeShare(model, code);
+  assert.equal(back.name, 'Çıkış – yük ✓');
+  assert.equal(back.presetId, 'typical-20');
+  for (const [id, t] of Object.entries(snap.tanks)) {
+    const cap = model.tankById.get(id).capacity;
+    near(back.tanks[id].volume, t.volume, cap * 0.00005 + 1e-9, id);
+    near(back.tanks[id].sg, t.sg, 0.00005, id);
+  }
+  assert.equal(back.constants.length, snap.constants.length);
+  const r = restore(model, back, conditions);
+  assert.equal(r.capped, 0);
+  assert.throws(() => decodeShare(model, '%%%'), /Damaged share link/);
+  assert.throws(() => decodeShare(model, btoa('{"v":2}')), /Damaged share link/);
+});
+
+test('persist: sequence steps are kept in order; a damaged store reads as empty', () => {
+  const storage = memoryStorage();
+  assert.deepEqual(listSequence(storage), []);
+  const store = loadedStore('typical-04');
+  const a = snapshot(store.state, 'Ballast');
+  const b = snapshot({ presetId: 'typical-13', ...store.presetCondition('typical-13'), fsmMode: 'actual' }, 'Loaded');
+  saveSequence(storage, [a, b]);
+  assert.deepEqual(
+    listSequence(storage).map((r) => r.name),
+    ['Ballast', 'Loaded'],
+  );
+  assert.equal(listSequence(storage)[1].presetId, 'typical-13');
+  storage.setItem(SEQUENCE_KEY, 'nope');
+  assert.deepEqual(listSequence(storage), []);
+  assert.deepEqual(listSequence(null), []);
+  assert.equal(store.presetCondition('no-such'), null);
+});
+
+test('report: lists every loaded tank, the criteria and the strength verdict', () => {
+  const store = loadedStore('typical-13');
+  const r = compute(model, store.condition());
+  const html = reportHtml(model, r, { name: 'Full <load>', limits: 'sea', version: '0.3.0', date: new Date('2026-12-05T10:00:00Z') });
+  assert.match(html, /Full &lt;load&gt;/, 'name escaped');
+  assert.match(html, /2026-12-05 10:00 UTC/);
+  assert.match(html, /Educational use only/);
+  const tanks = r.loaded.items.filter((i) => i.kind === 'tank' && i.weight > 0);
+  assert.equal((html.match(/<tr><th scope="row">No\. \d cargo oil tank/g) ?? []).length, tanks.filter((i) => /^NO\.\d C\.O\.T/.test(i.name)).length);
+  for (const c of r.stability.criteria) assert.ok(html.includes(c.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')), c.label);
+  const w = worstStrength(r.strength.points, 'sea');
+  assert.equal(w.bmPct, Math.max(...r.strength.points.map((p) => p.bmPctSea)));
+  assert.ok(html.includes(`${Math.round(w.bmPct)} %`));
+  assert.ok(!/https?:\/\//.test(reportHtml(model, r)), 'no absolute URL unless given');
+});
+
+test('notes: the tool topics exist and every help id in the tools view resolves', () => {
+  for (const id of ['draft-survey', 'ullage', 'sequence', 'weather', 'kn-booklet', 'save']) assert.ok(topicById(id), id);
+  assert.equal(new Set(TOPICS.map((t) => t.id)).size, TOPICS.length, 'unique ids');
+});

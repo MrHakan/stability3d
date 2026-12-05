@@ -92,6 +92,7 @@ export function buildModel(data) {
     tables: downflooding.tables.map((t) => ({
       drafts: t.rows.map((r) => r.draft),
       fan: t.rows.map((r) => (r.fan === null ? 90 : r.fan)),
+      deckEdge: t.rows.map((r) => (r.deckEdge === null || r.deckEdge === undefined ? 90 : r.deckEdge)),
     })),
   };
 
