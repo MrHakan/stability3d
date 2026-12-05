@@ -72,9 +72,12 @@ export function restore(model, record, conditions = [], knownIds = []) {
     if (!unchanged && volume < t.volume - 1e-9) capped += 1;
     tanks[id] = entry;
   }
+  const plausible = (c) => c && typeof c === 'object' && Object.entries(CONSTANT_BOUNDS).every(([k, b]) => (k === 'tcg' && c.tcg == null) || inRange(c[k], b));
+  const given = Array.isArray(record.constants) ? record.constants : [];
+  const droppedConstants = given.filter((c) => !plausible(c)).length + Math.max(0, given.filter(plausible).length - 50);
   const constants = Array.isArray(record.constants)
     ? record.constants
-        .filter((c) => c && typeof c === 'object' && Object.entries(CONSTANT_BOUNDS).every(([k, b]) => (k === 'tcg' && c.tcg == null) || inRange(c[k], b)))
+        .filter(plausible)
         .slice(0, 50)
         .map((c) => ({
           name: String(c.name ?? 'Constant').slice(0, 60),
@@ -93,6 +96,7 @@ export function restore(model, record, conditions = [], knownIds = []) {
     tanks,
     constants,
     dropped,
+    droppedConstants,
     capped,
   };
 }
@@ -151,10 +155,14 @@ const fromBase64Url = (code) => {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 };
 
+/** Share-code format. 2 added the per-tank flags; older codes are refused rather than guessed. */
+export const SHARE_VERSION = 2;
+
 /**
- * Compact share code: tank fills in % (2 decimals), densities, a chosen-density flag, constants and
- * the preset id. Printed free-surface moments are not carried: the receiving end takes them from
- * the booklet for tanks still equal to the preset (see restore), and computes the rest.
+ * Compact share code: tank fills in % (2 decimals), densities, per-tank flags (density chosen,
+ * printed FSM in use), constants and the preset id. Printed free-surface moment values are not
+ * carried: the receiving end takes them from the booklet for flagged tanks still equal to the
+ * preset (see restore), and computes the rest.
  */
 export function encodeShare(model, record) {
   const t = [];
@@ -167,7 +175,7 @@ export function encodeShare(model, record) {
     t.push(flags ? [...tuple, flags] : tuple);
   }
   const c = record.constants.map((k) => [k.name, round(k.weight, 1), round(k.lcg, 3), round(k.vcg, 3), round(k.tcg ?? 0, 3), k.fromFrame ?? null, k.toFrame ?? null]);
-  return toBase64Url(JSON.stringify({ v: 1, n: record.name, p: record.presetId, m: record.fsmMode, t, c }));
+  return toBase64Url(JSON.stringify({ v: SHARE_VERSION, n: record.name, p: record.presetId, m: record.fsmMode, t, c }));
 }
 
 /** Share code → record (same shape as snapshot); throws when the code is damaged. */
@@ -179,7 +187,7 @@ export function decodeShare(model, code) {
   } catch {
     throw new Error('Damaged share link');
   }
-  if (!data || typeof data !== 'object' || data.v !== 1 || !Array.isArray(data.t)) throw new Error('Damaged share link');
+  if (!data || typeof data !== 'object' || data.v !== SHARE_VERSION || !Array.isArray(data.t)) throw new Error('Damaged share link');
   // A malformed entry means a damaged link: refuse it rather than open part of a loading.
   // Unknown tank ids pass through; restore() drops and reports them.
   const tanks = {};
@@ -187,7 +195,7 @@ export function decodeShare(model, code) {
     if (!Array.isArray(entry)) throw new Error('Damaged share link');
     const [id, fill, sg, flags = 0] = entry;
     // Printed fills can exceed 100 % (rounded booklet weights); restore() caps the rest.
-    if (typeof id !== 'string' || !num(fill) || fill < 0 || fill > 150 || !num(sg) || !Number.isInteger(flags)) throw new Error('Damaged share link');
+    if (typeof id !== 'string' || !num(fill) || fill < 0 || fill > 150 || !num(sg) || !Number.isInteger(flags) || flags < 0 || flags > 3) throw new Error('Damaged share link');
     const tank = model.tankById.get(id);
     const capacity = tank ? tank.capacity : 0;
     tanks[id] = { volume: (fill / 100) * capacity, sg, ...(flags & 1 ? { sgSet: true } : {}), ...(flags & 2 ? { printedFsm: true } : {}) };
@@ -195,7 +203,8 @@ export function decodeShare(model, code) {
   if (data.c !== undefined && !Array.isArray(data.c)) throw new Error('Damaged share link');
   const constants = (data.c ?? [])
     .map((c) => {
-      if (!Array.isArray(c)) throw new Error('Damaged share link');
+      // [name, weight, lcg, vcg, tcg, fromFrame, toFrame]: a short or non-numeric tuple is damage.
+      if (!Array.isArray(c) || c.length < 5 || ![c[1], c[2], c[3], c[4]].every(num)) throw new Error('Damaged share link');
       return c;
     })
     .map(([name, weight, lcg, vcg, tcg, fromFrame, toFrame]) => ({ name: String(name ?? 'Constant'), weight, lcg, vcg, tcg, fromFrame, toFrame }));

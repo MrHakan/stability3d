@@ -13,6 +13,7 @@ import {
   SEQUENCE_KEY,
   listSaved,
   listSequence,
+  SHARE_VERSION,
   restore,
   saveSequence,
   saveRecord,
@@ -103,11 +104,21 @@ test('persist: share keeps booklet fills above 100 % and refuses malformed tuple
     near(after.float.displacement, before.float.displacement, 0.05, `${c.id} Δ`);
   }
   const bad = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '');
-  assert.throws(() => decodeShare(model, bad({ v: 1, t: [null] })), /Damaged/);
-  assert.throws(() => decodeShare(model, bad({ v: 1, t: [['no-1-c-o-t-p', 'x', 0.85]] })), /Damaged/);
-  assert.throws(() => decodeShare(model, bad({ v: 1, t: [], c: [7] })), /Damaged/);
-  const unknown = restore(model, decodeShare(model, bad({ v: 1, t: [['nope', 50, 1]] })), conditions);
+  const v = SHARE_VERSION;
+  assert.throws(() => decodeShare(model, bad({ v, t: [null] })), /Damaged/);
+  assert.throws(() => decodeShare(model, bad({ v, t: [['no-1-c-o-t-p', 'x', 0.85]] })), /Damaged/);
+  assert.throws(() => decodeShare(model, bad({ v, t: [['no-1-c-o-t-p', 50, 0.85, 4]] })), /Damaged/, 'undefined flag bit');
+  assert.throws(() => decodeShare(model, bad({ v, t: [], c: [7] })), /Damaged/);
+  assert.throws(() => decodeShare(model, bad({ v, t: [], c: [['Deck load', 10000]] })), /Damaged/, 'truncated constant');
+  assert.throws(() => decodeShare(model, bad({ v: 1, t: [['no-1-c-o-t-p', 50, 0.85]] })), /Damaged/, 'pre-flag format');
+  const unknown = restore(model, decodeShare(model, bad({ v, t: [['nope', 50, 1]] })), conditions);
   assert.deepEqual(unknown.dropped, ['nope']);
+  // typical-39 keeps its printed FSM and its Fail verdict through a link.
+  const s39 = loadedStore('typical-39');
+  const via = createStore(model, conditions);
+  via.loadRecord(restore(model, decodeShare(model, encodeShare(model, snapshot(s39.state, 'x'))), conditions));
+  assert.equal(compute(model, via.condition()).stability.allPass, false);
+  near(compute(model, via.condition()).stability.gom, compute(model, s39.condition()).stability.gom, 0.002);
 });
 
 test('store: a new density caps a printed fill above 98 % at once, and opened records keep their name until edited', () => {
@@ -141,10 +152,12 @@ test('persist: a record cannot bring its own FSM, an unknown preset, or wild con
   assert.equal(restore(model, { ...snap, presetId: 'scn-sag' }, conditions, ['scn-sag']).presetId, 'scn-sag');
   const wild = restore(model, { ...snap, constants: [{ name: 'x', weight: 1e300, lcg: 0, vcg: 0 }, { name: 'y', weight: 10, lcg: 1e9, vcg: 0 }, { name: 'ok', weight: 10, lcg: 5, vcg: 20 }] }, conditions);
   assert.deepEqual(wild.constants.map((c) => c.name), ['ok']);
-  const code = btoa(JSON.stringify({ v: 1, t: [['no-1-c-o-t-p', 50, 0.85]], c: [['a', 1, 2, 3], ['b', 1e9, 0, 0]] })).replace(/=+$/, '');
+  const code = btoa(JSON.stringify({ v: SHARE_VERSION, t: [['no-1-c-o-t-p', 50, 0.85]], c: [['a', 1, 2, 3, 0], ['b', 1e9, 0, 0, 0]] })).replace(/=+$/, '');
   const rec = decodeShare(model, code);
   assert.deepEqual(Object.keys(rec.tanks), ['no-1-c-o-t-p']);
-  assert.equal(restore(model, rec, conditions).constants.length, 1);
+  const r = restore(model, rec, conditions);
+  assert.equal(r.constants.length, 1);
+  assert.equal(r.droppedConstants, 1, 'reported, not silent');
 });
 
 test('persist: restored fills obey the 98 % cargo cap and unknown tanks are dropped', () => {

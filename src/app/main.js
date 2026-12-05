@@ -393,6 +393,7 @@ async function main() {
     const notes = [];
     if (r.capped) notes.push(`${r.capped} tank${r.capped > 1 ? 's' : ''} capped at the filling limit`);
     if (r.dropped.length) notes.push(`${r.dropped.length} unknown tank${r.dropped.length > 1 ? 's' : ''} ignored`);
+    if (r.droppedConstants) notes.push(`${r.droppedConstants} implausible constant${r.droppedConstants > 1 ? 's' : ''} ignored`);
     say(`${how} “${r.name}”${notes.length ? ` — ${notes.join(', ')}` : ''}.`);
     return true;
   }
