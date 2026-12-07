@@ -102,7 +102,7 @@ The simulator shows several of these items for teaching but is **not** a loading
 
 ## 6. Summer load line check
 
-The results panel compares the condition with the summer load line: the mid (extreme) draft against the booklet's summer draft, 17.019 m, and the displacement against the displacement the booklet's hydrostatic table gives at that draft (read at 17.000 m moulded, 182,538 t). The summer draft itself comes from the freeboard assigned under the International Convention on Load Lines, 1966; the simulator takes it from the booklet's ship data and does not compute a freeboard.
+The results panel compares the condition with the summer load line: the mid (extreme) draft against the booklet's summer draft, 17.019 m, and the displacement against the displacement the booklet's hydrostatic table gives at that draft (read at 17.000 m moulded, 182,538 t). The summer draft itself comes from the freeboard assigned under the International Convention on Load Lines, 1966 [12]; the simulator takes it from the booklet's ship data and does not compute a freeboard.
 
 - **Allowance:** a draft up to 0.005 m and a displacement up to 1 t over the limit still pass. This is a simulator rounding allowance (the equilibrium solver and the table read agree to about this), not a rule figure, and the panel says so.
 - **Limits:** the ship is taken upright in sea water (1.025 t/m³) in the summer zone. A list (for example the *One side only* scenario) is not taken into account, nor are the other load lines (tropical, winter, fresh water) or the dock water allowance.
@@ -121,3 +121,4 @@ The results panel compares the condition with the summer load line: the mid (ext
 9. [IACS UR S1 Rev.7, Requirements for loading conditions, loading manuals and loading instruments (member-society reproduction, Jan 2024)](https://turkloydu.org/pdf-files/turk-loydu-kurallari/Requirements/TL-R-S-JAN%202024.pdf)
 10. [Rawson & Tupper, *Basic Ship Theory*, 5th ed., contents](https://sciencedirect.com/science/article/pii/B9780750653985X50006)
 11. [Barrass & Derrett, *Ship Stability for Masters and Mates*, 6th ed., publisher preview](https://api.pageplace.de/preview/DT0400.9780080460086_A23515868/preview-9780080460086_A23515868.pdf)
+12. [IMO, International Convention on Load Lines, 1966](https://www.imo.org/en/About/Conventions/Pages/International-Convention-on-Load-Lines.aspx)

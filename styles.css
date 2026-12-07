@@ -371,7 +371,6 @@ input[type='range']::-moz-range-thumb {
   font-variant-numeric: tabular-nums; text-align: right;
   color: var(--text-2); background: var(--bg-1);
 }
-.tank-sg input[aria-invalid='true'] { border-color: var(--err); }
 .tank-row.slack .tank-pct input { color: var(--warn); font-weight: 600; }
 .tank-fsm-note {
   grid-area: fsm; font-size: 11px; color: var(--warn);
