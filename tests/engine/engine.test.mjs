@@ -11,6 +11,7 @@ import { IMO_CRITERIA, gmRequirement, knAt, stability } from '../../src/engine/s
 import { addSplit, addWeight, checkPoints, endCorrection, grid, shearAndMoment } from '../../src/engine/strength.js';
 import { GRAVITY, kNToT, kNmToTm } from '../../src/engine/units.js';
 import { ruleWave, trochoid, waveCoefficient } from '../../src/engine/wave.js';
+import { describe } from '../../src/edu/sentences.js';
 import { loadConditions, loadData } from './load-data.mjs';
 
 const model = buildModel(loadData());
@@ -287,4 +288,48 @@ test('engine: conditions outside the tables carry warnings', () => {
   assert.equal(res.stability.qualified, false);
   const ok = compute(model, presetFromBooklet(model, conditions.find((c) => c.id === 'typical-13')));
   assert.deepEqual(ok.warnings, []);
+});
+
+test('loadLine: scantling departure passes, overloaded ship fails and status sentences warn', () => {
+  const rec = conditions.find((c) => c.id === 'typical-16');
+  const base = compute(model, presetFromBooklet(model, rec));
+  assert.equal(base.loadLine.summerDraft, model.ship.summerDraftExt);
+  near(base.loadLine.summerDisplacement, 182538.1, 0.5);
+  assert.equal(base.loadLine.ok, true);
+
+  // Overload by adding ballast on top of the scantling full-load departure condition.
+  const cond = presetFromBooklet(model, rec);
+  for (const id of ['no-1-w-b-t-p', 'no-1-w-b-t-s', 'no-6-w-b-t-p', 'no-6-w-b-t-s']) {
+    const t = model.tankById.get(id);
+    cond.tanks[id] = { volume: 0.3 * t.capacity, sg: 1.025 };
+  }
+  const over = compute(model, cond);
+  assert.equal(over.loadLine.ok, false);
+  assert.equal(over.loadLine.overDisp, true);
+  assert.equal(over.loadLine.overDraft, true);
+
+  const sentences = describe(over, 'sea');
+  assert.ok(
+    sentences.some((s) => s.level === 'err' && /summer load line/i.test(s.text) && /booklet/i.test(s.text)),
+    'emits an error sentence naming the summer load line and its booklet source',
+  );
+  const stab = sentences.find((s) => s.topic === 'stability');
+  assert.ok(stab && stab.level !== 'ok' && /overloaded/i.test(stab.text), 'stability status must not read all-green when overloaded');
+});
+
+test('condition: empty or pressed-full tanks have zero computed FSM; booklet empty-tank FSM drops once edited', () => {
+  const wbt = model.tankById.get('no-6-w-b-t-p');
+  assert.equal(tankState(wbt, 0, 1.025, 'actual').fsm, 0);
+  assert.equal(tankState(wbt, 0, 1.025, 'max').fsm, 0);
+  assert.equal(tankState(wbt, wbt.capacity, 1.025, 'actual').fsm, 0);
+  assert.equal(tankState(wbt, wbt.capacity, 1.025, 'max').fsm, 0);
+
+  // Booklet full-load condition carries conservative FSM on empty trim tanks (needed for VALIDATION).
+  const cond = presetFromBooklet(model, conditions.find((c) => c.id === 'typical-13'));
+  const loaded = loadCondition(model, cond);
+  const empty6p = loaded.items.find((i) => i.id === 'no-6-w-b-t-p');
+  assert.ok(empty6p && empty6p.weight === 0 && empty6p.fsm === 22456);
+  // Once edited (no printed fsm override), an empty tank contributes zero FSM.
+  const edited = { ...cond, tanks: { ...cond.tanks, 'no-6-w-b-t-p': { volume: 0, sg: 1.025 } } };
+  assert.equal(loadCondition(model, edited).items.find((i) => i.id === 'no-6-w-b-t-p'), undefined);
 });

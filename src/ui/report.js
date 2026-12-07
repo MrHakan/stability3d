@@ -72,6 +72,7 @@ export function reportHtml(model, result, { name = 'Loading condition', limits =
       <tr><th scope="row">Trim / list</th><td class="num">${trimText} / ${listText}</td></tr>
       <tr><th scope="row">KG / FSM correction GGo / GoM</th><td class="num">${f(st.kg, 3)} / ${f(st.ggo, 3)} / ${f(st.gom, 3)} m</td></tr>
       <tr><th scope="row">Propeller immersion</th><td class="num">${f(result.propellerImmersion, 0)} %</td></tr>
+      ${result.loadLine ? `<tr><th scope="row">Summer load line (booklet: ${f(result.loadLine.summerDraft, 3)} m / ${f(result.loadLine.summerDisplacement, 0)} t)</th><td class="num">${pass(result.loadLine.ok)}</td></tr>` : ''}
     </tbody></table>
   </section>
   <section class="report-block">

@@ -4,6 +4,7 @@
 import { capVolume, matchesPrinted, printedTanks } from './store.js';
 
 export const STORAGE_KEY = 'stability3d.saved.v1';
+export const CURRENT_KEY = 'stability3d.current.v1';
 export const FORMAT = 'stability3d-condition';
 export const SHARE_PARAM = 'c';
 export const SEQUENCE_KEY = 'stability3d.sequence.v1';
@@ -125,6 +126,35 @@ export function deleteRecord(storage, name) {
   return list;
 }
 
+/** Auto-saved working draft (current edited loading) kept across page reloads. */
+export function loadCurrent(storage) {
+  try {
+    const raw = storage?.getItem(CURRENT_KEY);
+    if (!raw) return null;
+    const rec = JSON.parse(raw);
+    return rec && rec.format === FORMAT && rec.version === 1 && rec.tanks && typeof rec.tanks === 'object' ? rec : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCurrent(storage, record) {
+  try {
+    storage?.setItem(CURRENT_KEY, JSON.stringify(record));
+  } catch {
+    // Storage full or blocked: editing still works for this session.
+  }
+}
+
+export function clearCurrent(storage) {
+  try {
+    if (typeof storage?.removeItem === 'function') storage.removeItem(CURRENT_KEY);
+    else storage?.setItem(CURRENT_KEY, '');
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
 /** Steps of the loading sequence tool, in order. A damaged store reads as empty. */
 export function listSequence(storage) {
   try {
@@ -159,8 +189,8 @@ const fromBase64Url = (code) => {
 export const SHARE_VERSION = 2;
 
 /**
- * Compact share code: tank fills in % (2 decimals), densities, per-tank flags (density chosen,
- * printed FSM in use), constants and the preset id. Printed free-surface moment values are not
+ * Compact share code: tank fills in % (3 decimals), densities (5 decimals), per-tank flags
+ * (density chosen, printed FSM in use), constants and the preset id. Printed free-surface moment
  * carried: the receiving end takes them from the booklet for flagged tanks still equal to the
  * preset (see restore), and computes the rest.
  */
@@ -171,7 +201,7 @@ export function encodeShare(model, record) {
     if (!tank) continue;
     // flags: 1 = density chosen, 2 = printed FSM in use
     const flags = (e.sgSet ? 1 : 0) | (Number.isFinite(e.fsm) ? 2 : 0);
-    const tuple = [id, round((e.volume / tank.capacity) * 100, 2), round(e.sg, 4)];
+    const tuple = [id, round((e.volume / tank.capacity) * 100, 3), round(e.sg, 5)];
     t.push(flags ? [...tuple, flags] : tuple);
   }
   const c = record.constants.map((k) => [k.name, round(k.weight, 1), round(k.lcg, 3), round(k.vcg, 3), round(k.tcg ?? 0, 3), k.fromFrame ?? null, k.toFrame ?? null]);

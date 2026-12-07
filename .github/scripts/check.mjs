@@ -85,8 +85,9 @@ try {
 }
 
 // 5. No absolute third-party URLs in the shipped site (everything must work offline).
+// Links to the project's own repository documentation (About / Learn) are allowed.
 const SHIPPED = files.filter((f) => /^(index\.html|styles\.css|sw\.js|manifest\.json|src\/.*\.js|assets\/.*\.svg)$/.test(f));
-const ALLOWED_URL = /^https?:\/\/www\.w3\.org\//;
+const ALLOWED_URL = /^https?:\/\/(?:www\.w3\.org\/|github\.com\/MrHakan\/stability3d(?:\/|$))/;
 for (const f of SHIPPED) {
   const text = readFileSync(join(ROOT, f), 'utf8');
   for (const m of text.matchAll(/(?:https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}[^\s'"`)<>]*/gi)) {

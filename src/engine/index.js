@@ -2,6 +2,7 @@
 
 import { loadCondition } from './condition.js';
 import { equilibrium, propellerImmersion } from './hydrostatics.js';
+import { lerp } from './interp.js';
 import { stability } from './stability.js';
 import { BALANCE_TOLERANCE, grid, strength } from './strength.js';
 import { ruleWave, waveBalance } from './wave.js';
@@ -32,6 +33,20 @@ export function compute(model, condition, options = {}) {
     });
   }
   const fwdLimit = model.ship.heavyWeatherMinForeDraft;
+  // Summer load line check from ship data (summerDraftExt) and the booklet hydrostatic table at that draft.
+  const summerDraft = model.ship.summerDraftExt;
+  const summerDisplacement = lerp(model.hydro.draft, model.hydro.disp, summerDraft - model.hydro.keel);
+  const overDraft = float.draftMid > summerDraft + 0.005;
+  const overDisp = W > summerDisplacement + 1;
+  const loadLine = {
+    summerDraft,
+    summerDisplacement,
+    draftMid: float.draftMid,
+    displacement: W,
+    overDraft,
+    overDisp,
+    ok: !overDraft && !overDisp,
+  };
   // Results that rest on extrapolated tables or an unbalanced strength curve are indicative only.
   const warnings = [...stab.warnings];
   const unbalanced = (r) => r && Math.abs(r.balance.lcbError) > BALANCE_TOLERANCE;
@@ -45,6 +60,7 @@ export function compute(model, condition, options = {}) {
     stability: stab,
     propellerImmersion: propellerImmersion(model, float),
     heavyWeather: { minForeDraft: fwdLimit, ok: float.draftFwd >= fwdLimit },
+    loadLine,
     strength: still,
     rule,
     wave,

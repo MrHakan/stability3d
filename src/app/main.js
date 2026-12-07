@@ -2,7 +2,7 @@
 
 import { buildModel, compute } from '../engine/index.js';
 import { loadData } from './data.js';
-import { createStore } from './store.js';
+import { createStore, matchesBooklet } from './store.js';
 import { createPlan } from '../ui/plan.js';
 import { createTankPanel } from '../ui/panel.js';
 import { drawGz, drawLoads, drawStrength } from '../ui/charts.js';
@@ -13,11 +13,23 @@ import { TOPICS, topicById } from '../edu/notes.js';
 import { createQuiz } from '../ui/quiz-view.js';
 import { registerServiceWorker } from './pwa.js';
 import { presetLabel } from './labels.js';
-import { SHARE_PARAM, decodeShare, deleteRecord, encodeShare, listSaved, restore, saveRecord, snapshot } from './persist.js';
+import {
+  SHARE_PARAM,
+  clearCurrent,
+  decodeShare,
+  deleteRecord,
+  encodeShare,
+  listSaved,
+  loadCurrent,
+  restore,
+  saveCurrent,
+  saveRecord,
+  snapshot,
+} from './persist.js';
 import { createTools } from '../ui/tools-view.js';
 import { reportHtml } from '../ui/report.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 
 /** localStorage, or a throw-away map when it is blocked (private mode, file://); `persistent` tells which. */
 function safeStorage() {
@@ -58,10 +70,17 @@ async function main() {
   const { state } = store;
   let result = null;
   let scene = null;
-  let pristine = true; // condition unchanged since the preset was loaded
+  let panel = null;
+  let lastPresetId = 'typical-04'; // remembered for Reset even after Empty all
+  let pristineScenario = false; // true while a scenario is loaded without tank edits
+  let suppressDraft = false; // avoids writing a working draft during programmatic loads
 
   // ── Preset menu ───────────────────────────────────────────────────────
   const select = $('#preset-select');
+  const customOpt = document.createElement('option');
+  customOpt.value = '__custom__';
+  customOpt.hidden = true;
+  select.append(customOpt);
   for (const g of PRESET_GROUPS) {
     const og = document.createElement('optgroup');
     og.label = g.label;
@@ -84,22 +103,65 @@ async function main() {
     scn.append(o);
   }
   select.append(scn);
+  const presetOptionLabel = (id) => {
+    if (!id || id === '__custom__') return null;
+    const opt = [...select.options].find((o) => o.value === id && o !== customOpt);
+    return opt ? opt.textContent : null;
+  };
+  const isBookletUnchanged = () => matchesBooklet(model, conditions, state);
+  const isUnchangedPreset = () =>
+    isBookletUnchanged() || (pristineScenario && state.fsmMode === 'actual' && Boolean(state.presetId?.startsWith('scn-')));
+  const stripEdited = (s) => s.replace(/\s*\(edited\)$/, '');
+  const conditionName = () => {
+    if (isBookletUnchanged()) return presetOptionLabel(state.presetId) ?? 'Custom loading';
+    if (pristineScenario && state.fsmMode === 'actual' && state.presetId) {
+      return presetOptionLabel(state.presetId) ?? 'Custom loading';
+    }
+    const { recordName, recordClean } = store.state;
+    if (recordName) {
+      const base = stripEdited(recordName);
+      return recordClean ? recordName : `${base} (edited)`;
+    }
+    const base = state.presetId ? presetOptionLabel(state.presetId) ?? 'Custom loading' : 'Custom loading';
+    return `${stripEdited(base)} (edited)`;
+  };
+  const syncSelect = () => {
+    if (isUnchangedPreset() && presetOptionLabel(state.presetId)) {
+      customOpt.hidden = true;
+      select.value = state.presetId;
+    } else {
+      customOpt.hidden = false;
+      customOpt.textContent = conditionName();
+      select.value = '__custom__';
+    }
+  };
+
+  const { storage, persistent } = safeStorage();
   const known = (id) => conditions.some((c) => c.id === id) || SCENARIOS.some((s) => s.id === id);
-  const choose = (id) => {
+  const choose = (id, { keepDraft = false } = {}) => {
     if (!known(id)) id = 'typical-04';
-    pristine = true;
+    lastPresetId = id;
+    pristineScenario = id.startsWith('scn-');
+    suppressDraft = true;
+    panel?.clearMessages();
+    state.fsmMode = 'actual';
+    $('#fsm-max').checked = false;
     if (id.startsWith('scn-')) store.loadScenario(buildScenario(model, conditions, id));
     else store.loadPreset(id);
-    select.value = id;
+    suppressDraft = false;
+    if (!keepDraft) clearCurrent(storage);
+    syncSelect();
   };
-  select.addEventListener('change', () => choose(select.value));
-  $('#reset-btn').addEventListener('click', () => choose(state.presetId ?? 'typical-04'));
+  select.addEventListener('change', () => {
+    if (select.value !== '__custom__') choose(select.value);
+  });
+  $('#reset-btn').addEventListener('click', () => choose(state.presetId && known(state.presetId) ? state.presetId : lastPresetId));
   $('#empty-btn').addEventListener('click', () => {
-    pristine = false;
+    pristineScenario = false;
+    panel?.clearMessages();
     store.emptyAll();
   });
   $('#fsm-max').addEventListener('change', (e) => {
-    pristine = false;
     store.set('fsmMode', e.target.checked ? 'max' : 'actual');
   });
 
@@ -122,7 +184,7 @@ async function main() {
       panel.reveal(id);
     },
   });
-  const panel = createTankPanel($('#tank-groups'), model, store);
+  panel = createTankPanel($('#tank-groups'), model, store);
 
   // ── 3D scene (loaded lazily so a WebGL failure never blocks the calculator) ──
   import('../scene/scene.js')
@@ -223,7 +285,8 @@ async function main() {
     renderSentences($('#sentences'), result, limits(), openHelp);
     syncLimitButtons();
     const rec = conditions.find((c) => c.id === state.presetId);
-    renderBookletCompare($('#booklet-compare'), result, rec, pristine && state.wave === 'still' && state.fsmMode === 'actual');
+    renderBookletCompare($('#booklet-compare'), result, rec, isBookletUnchanged() && state.wave === 'still');
+    syncSelect();
     panel.update(state, result.loaded);
     plan.update(store.fillOf, state.selectedTank);
     drawChart();
@@ -232,8 +295,15 @@ async function main() {
   }
 
   store.on((_s, what) => {
-    if (what === 'condition') recompute();
-    else if (['wave', 'waveLength', 'waveHeight', 'crestX', 'fsmMode'].includes(what)) recompute();
+    if (what === 'condition' || what === 'fsmMode') {
+      if (!suppressDraft && what === 'condition') pristineScenario = false;
+      if (!suppressDraft) {
+        if (isUnchangedPreset()) clearCurrent(storage);
+        else saveCurrent(storage, snapshot(state, conditionName()));
+      }
+      syncSelect();
+      recompute();
+    } else if (['wave', 'waveLength', 'waveHeight', 'crestX'].includes(what)) recompute();
     else if (['exaggeration', 'heat', 'xray'].includes(what)) scene?.setView(viewOpts());
     else if (what === 'limits') {
       syncLimitButtons();
@@ -247,13 +317,6 @@ async function main() {
       if (result) panel.update(state, result.loaded);
       scene?.setView(viewOpts());
     }
-  });
-  // Any slider edit means the condition no longer matches the booklet.
-  $('#tank-groups').addEventListener('input', () => {
-    pristine = false;
-  });
-  $('#tank-groups').addEventListener('click', (e) => {
-    if (e.target.closest('.chip')) pristine = false;
   });
 
   // ── Segmented controls ────────────────────────────────────────────────
@@ -344,9 +407,10 @@ async function main() {
   const quiz = createQuiz($('#quiz-card'), model, conditions, {
     onTry: (condition) => {
       setMode('sim');
-      pristine = false;
-      store.loadScenario({ id: 'quiz', tanks: condition.tanks, constants: condition.constants });
-      select.value = '';
+      pristineScenario = false;
+      panel.clearMessages();
+      store.loadScenario({ id: 'quiz', name: 'Quiz loading', tanks: condition.tanks, constants: condition.constants });
+      syncSelect();
     },
     onTopic: openHelp,
   });
@@ -366,19 +430,11 @@ async function main() {
   document.querySelectorAll('.mode-tab').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
   // ── Save, share and print ─────────────────────────────────────────────
-  const { storage, persistent } = safeStorage();
   const fileStatus = $('#file-status');
   const say = (text) => {
     fileStatus.textContent = text;
   };
-  const conditionName = () => {
-    const { recordName, recordClean } = store.state;
-    if (recordName) return recordClean ? recordName : `${recordName} (edited)`;
-    const opt = select.selectedOptions?.[0];
-    const base = opt && select.value ? opt.textContent : 'Custom loading';
-    return pristine ? base : `${base} (edited)`;
-  };
-  function openRecord(rec, how) {
+  function openRecord(rec, how, { clearDraft = false } = {}) {
     let r;
     try {
       r = restore(model, rec, conditions, SCENARIOS.map((s) => s.id));
@@ -386,10 +442,15 @@ async function main() {
       say(err.message);
       return false;
     }
-    pristine = false;
+    pristineScenario = false;
+    suppressDraft = true;
+    panel.clearMessages();
     store.loadRecord(r);
-    select.value = r.presetId && [...select.options].some((o) => o.value === r.presetId) ? r.presetId : '';
+    if (r.presetId && known(r.presetId)) lastPresetId = r.presetId;
     $('#fsm-max').checked = state.fsmMode === 'max';
+    suppressDraft = false;
+    if (clearDraft) clearCurrent(storage);
+    syncSelect();
     const notes = [];
     if (r.capped) notes.push(`${r.capped} tank${r.capped > 1 ? 's' : ''} capped at the filling limit`);
     if (r.dropped.length) notes.push(`${r.dropped.length} unknown tank${r.dropped.length > 1 ? 's' : ''} ignored`);
@@ -413,10 +474,17 @@ async function main() {
       li.querySelector('[data-act="open"]').setAttribute('aria-label', `Open ${rec.name}`);
       li.querySelector('[data-act="delete"]').setAttribute('aria-label', `Delete ${rec.name}`);
       li.querySelector('[data-act="open"]').addEventListener('click', () => {
-        if (openRecord(rec, 'Opened')) saveDialog.close();
+        if (openRecord(rec, 'Opened', { clearDraft: true })) saveDialog.close();
       });
       li.querySelector('[data-act="delete"]').addEventListener('click', () => {
+        if (!window.confirm(`Delete saved condition “${rec.name}”?`)) return;
         deleteRecord(storage, rec.name);
+        if (state.recordName === rec.name) {
+          state.recordName = null;
+          state.recordClean = false;
+          syncSelect();
+        }
+        say(`Deleted “${rec.name}”.`);
         renderSaved();
       });
       savedList.append(li);
@@ -430,9 +498,14 @@ async function main() {
   });
   const doSave = () => {
     const name = $('#save-name').value.trim() || conditionName();
+    if (listSaved(storage).some((r) => r.name === name)) {
+      if (!window.confirm(`A saved condition named “${name}” already exists. Overwrite it?`)) return;
+    }
     try {
       saveRecord(storage, snapshot(state, name));
       store.nameRecord(name);
+      clearCurrent(storage);
+      syncSelect();
       say(persistent ? `Saved “${name}”.` : `Saved “${name}” for this session only: browser storage is blocked, so it is lost when the page closes.`);
     } catch {
       say('Could not save: browser storage is full or blocked.');
@@ -480,25 +553,34 @@ async function main() {
     getResult: () => result,
     onTopic: openHelp,
     storage,
-    onLoaded: () => {
-      pristine = false;
+    onLoaded: (info) => {
+      pristineScenario = false;
       $('#fsm-max').checked = state.fsmMode === 'max';
+      syncSelect();
+      if (info?.message) say(info.message);
+      if (info?.switchToSim) setMode('sim');
     },
-  });
-  const sequenceLoad = $('#tools-root');
-  sequenceLoad.addEventListener('click', (e) => {
-    if (e.target.closest('[data-act="load"]')) select.value = state.presetId && [...select.options].some((o) => o.value === state.presetId) ? state.presetId : '';
   });
 
   // ── Start ─────────────────────────────────────────────────────────────
   const params = new URLSearchParams(location.search);
-  const initial = params.get('condition') ?? 'typical-04';
-  choose(known(initial) ? initial : 'typical-04');
   if (params.has(SHARE_PARAM)) {
+    choose('typical-04', { keepDraft: true });
     try {
       openRecord(decodeShare(model, params.get(SHARE_PARAM)), 'Opened shared condition');
     } catch (err) {
       say(`${err.message}: showing the default condition.`);
+    }
+  } else if (params.has('condition')) {
+    const initial = params.get('condition');
+    choose(known(initial) ? initial : 'typical-04', { keepDraft: true });
+  } else {
+    const draft = loadCurrent(storage);
+    if (draft) {
+      choose('typical-04', { keepDraft: true });
+      if (!openRecord(draft, 'Restored previous edited loading')) clearCurrent(storage);
+    } else {
+      choose('typical-04');
     }
   }
   if (params.get('mode') === 'tools') setMode('tools');

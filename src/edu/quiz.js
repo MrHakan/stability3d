@@ -31,16 +31,21 @@ function randomLoading(model, conditions, r) {
       default: return 0.75;
     }
   };
-  const sg = 0.8 + r() * 0.15;
+  // Round to UI precision (0.001 SG, 0.1 % fill) so share links round-trip with identical displacement.
+  const sg = Math.round((0.8 + r() * 0.15) * 1000) / 1000;
   for (let n = 1; n <= 6; n += 1) {
     for (const side of ['p', 's']) {
       const t = model.tankById.get(`no-${n}-c-o-t-${side}`);
       let f = Math.min(0.98, weight(n) * (0.7 + r() * 0.3));
       if (pattern === 'side' && side === 's') f = r() * 0.2;
+      f = Math.min(0.98, Math.round(f * 1000) / 1000);
       b.tanks[t.id] = { volume: f * t.capacity, sg };
     }
   }
-  if (pattern === 'ends' || pattern === 'fwd') b.tanks['f-p-t-c'] = { volume: model.tankById.get('f-p-t-c').capacity * r(), sg: 1.025 };
+  if (pattern === 'ends' || pattern === 'fwd') {
+    const f = Math.round(r() * 1000) / 1000;
+    b.tanks['f-p-t-c'] = { volume: model.tankById.get('f-p-t-c').capacity * f, sg: 1.025 };
+  }
   return { pattern, condition: { tanks: b.tanks, constants: b.constants } };
 }
 

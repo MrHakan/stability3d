@@ -13,6 +13,8 @@ function stat(label, value, unit = '', cls = '') {
 export function renderSummary(root, result) {
   const fl = result.wave ? { ...result.float, ...waveDrafts(result) } : result.float;
   const st = result.stability;
+  const ll = result.loadLine;
+  const waveTag = result.wave ? ' (wave)' : '';
   const trim = fl.trim;
   const trimText = Math.abs(trim) < 0.005 ? 'even keel' : `${f(Math.abs(trim))} m by ${trim < 0 ? 'stern' : 'head'}`;
   const list = result.list;
@@ -20,12 +22,12 @@ export function renderSummary(root, result) {
   const hw = result.heavyWeather;
   root.innerHTML = `
     <div class="stat-grid">
-      ${stat('Displacement', f(fl.displacement, 0), ' t', 'stat-key')}
+      ${stat('Displacement', f(fl.displacement, 0), ' t', ll && !ll.ok ? 'stat-key is-err' : 'stat-key')}
       ${stat('Deadweight', f(fl.deadweight, 0), ' t')}
-      ${stat('Draft fwd', f(fl.draftFwd), ' m', hw.ok ? '' : 'is-warn')}
-      ${stat('Draft mid', f(fl.draftMid), ' m', 'stat-key')}
-      ${stat('Draft aft', f(fl.draftAft), ' m')}
-      ${stat('Trim', trimText, '', result.float.trimOutsideTables ? 'is-warn' : '')}
+      ${stat(`Draft fwd${waveTag}`, f(fl.draftFwd), ' m', hw.ok ? '' : 'is-warn')}
+      ${stat(`Draft mid${waveTag}`, f(fl.draftMid), ' m', ll && !ll.ok ? 'stat-key is-err' : 'stat-key')}
+      ${stat(`Draft aft${waveTag}`, f(fl.draftAft), ' m')}
+      ${stat(`Trim${waveTag}`, trimText, '', result.float.trimOutsideTables ? 'is-warn' : '')}
       ${stat('GoM', f(st.gom), ' m', st.gom < st.minGM || st.gom < 0.15 ? 'stat-key is-err' : 'stat-key')}
       ${stat(st.gom <= 0 && list != null ? 'Loll' : 'List', listText, '', list == null || Math.abs(list) >= 5 ? 'is-err' : Math.abs(list) >= 0.5 ? 'is-warn' : '')}
       ${stat('KG / KGo', `${f(st.kg)} / ${f(st.kgo)}`, ' m')}
@@ -78,12 +80,23 @@ export function renderCriteria(root, result) {
     })
     .join('');
   const gmOk = st.gom >= st.minGM;
+  const ll = result.loadLine;
+  const loadLineHtml = ll
+    ? `<div class="load-line-check ${ll.ok ? 'pass' : 'fail'}" role="region" aria-label="Summer load line check">
+        <div class="ll-head">
+          <span class="ll-label">Summer load line <small>(booklet ship data)</small></span>
+          <span class="pill ${ll.ok ? 'pill-ok' : 'pill-err'}">${ll.ok ? 'Pass' : 'Overloaded'}</span>
+        </div>
+        <div class="ll-detail">Mid draft ${f(ll.draftMid, 3)} m (max ${f(ll.summerDraft, 3)} m) · Δ ${f(ll.displacement, 0)} t (max ${f(ll.summerDisplacement, 0)} t)</div>
+      </div>`
+    : '';
   root.innerHTML = `<table class="crit-table">
     <thead><tr><th scope="col">Criterion</th><th scope="col">Value</th><th scope="col">Required</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead>
     <tbody>${rows}
       <tr class="${gmOk ? 'pass' : 'fail'}"><th scope="row">GoM vs booklet minimum</th><td class="num">${f(st.gom, 3)} <small>m</small></td><td class="num">≥ ${f(st.minGM, 3)}</td>
       <td><span class="pill ${gmOk ? 'pill-ok' : 'pill-err'}">${gmOk ? 'Pass' : 'Fail'}${st.qualified ? '' : '*'}</span></td></tr>
     </tbody></table>
+    ${loadLineHtml}
     ${st.qualified ? '' : '<p class="note is-warn">* Extrapolated beyond the booklet tables: verdict indicative only.</p>'}
     ${st.list ? `<p class="note">Areas are measured from the ${st.gom > 0 ? 'list' : 'loll'} angle (${f(Math.abs(st.list), 1)}°) on the curve for heel to the low side.</p>` : ''}
     <p class="note">Flooding angle ${st.floodAngle >= 90 ? 'not reached below 90°' : `${f(st.floodAngle, 1)}°`} (pump-room fan opening). FSM correction GGo ${f(st.ggo, 3)} m.</p>`;

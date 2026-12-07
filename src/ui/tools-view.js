@@ -5,7 +5,7 @@ import { compute } from '../engine/index.js';
 import { draftSurvey, markReadings, surveyCargo } from '../engine/survey.js';
 import { TEMP_RANGE, VCF_TABLES, cargoInputProblems, cargoQuantity, tankDepth, ullageFromVolume } from '../engine/cargo.js';
 import { MARPOL_MIN_GM, runSequence } from '../engine/sequence.js';
-import { DEFAULT_WINDAGE, gzFunction, weatherCriterion } from '../engine/weather.js';
+import { DEFAULT_WINDAGE, WEATHER_LIMITS, gzFunction, weatherCriterion, weatherInputProblems } from '../engine/weather.js';
 import { maxFillFor } from '../app/store.js';
 import { listSequence, restore, saveSequence, snapshot } from '../app/persist.js';
 import { displayName } from './plan.js';
@@ -269,6 +269,7 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
           <button class="btn" type="button" id="sq-run">Check sequence</button>
           <button class="btn btn-ghost" type="button" id="sq-example">Example: ballast to full load</button>
         </div>
+        <p class="note" id="sq-status" role="status" aria-live="polite"></p>
       </form>
       <div class="tool-out" id="sq-out" aria-live="polite"></div>
     </div>`;
@@ -310,10 +311,14 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     const i = Number(b.closest('[data-i]').dataset.i);
     const act = b.dataset.act;
     if (act === 'load') {
-      store.loadRecord(restore(model, steps[i], store.conditions));
-      onLoaded?.();
+      const step = steps[i];
+      store.loadRecord(restore(model, step, store.conditions));
+      const message = `Loaded step ${i + 1}: “${step.name}”.`;
+      $('#sq-status').textContent = message;
+      onLoaded?.({ source: 'sequence', message, switchToSim: true });
       return;
     }
+    $('#sq-status').textContent = '';
     if (act === 'up' && i > 0) [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]];
     if (act === 'down' && i < steps.length - 1) [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]];
     if (act === 'remove') steps.splice(i, 1);
@@ -325,11 +330,13 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     const name = $('#sq-name').value.trim() || `Step ${steps.length + 1}`;
     steps.push(snapshot(store.state, name));
     $('#sq-name').value = '';
+    $('#sq-status').textContent = '';
     persistSteps();
     renderSteps();
     seqChanged();
   });
   $('#sq-example').addEventListener('click', () => {
+    $('#sq-status').textContent = '';
     const ids = [
       ['typical-04', 'Ballast departure'],
       ['typical-19', 'Segregated part load'],
@@ -388,11 +395,11 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
     <div class="tool-grid">
       <form class="tool-form" id="wx-form" autocomplete="off">
         <div class="row gap wrap">
-          <label class="field field-num"><span>Superstructure area (m²)</span><input type="number" step="10" min="0" id="wx-area" value="${DEFAULT_WINDAGE.superArea}"></label>
-          <label class="field field-num"><span>Its centroid above deck (m)</span><input type="number" step="0.5" min="0" id="wx-height" value="${DEFAULT_WINDAGE.superHeight}"></label>
-          <label class="field field-num"><span>Bilge keel area Ak (m²)</span><input type="number" step="1" min="0" id="wx-ak" value="${DEFAULT_WINDAGE.bilgeKeelArea}"></label>
+          <label class="field field-num"><span>Superstructure area (m²)</span><input type="number" step="10" min="${WEATHER_LIMITS.superArea[0]}" max="${WEATHER_LIMITS.superArea[1]}" id="wx-area" value="${DEFAULT_WINDAGE.superArea}"></label>
+          <label class="field field-num"><span>Its centroid above deck (m)</span><input type="number" step="0.5" min="${WEATHER_LIMITS.superHeight[0]}" max="${WEATHER_LIMITS.superHeight[1]}" id="wx-height" value="${DEFAULT_WINDAGE.superHeight}"></label>
+          <label class="field field-num"><span>Bilge keel area Ak (m²)</span><input type="number" step="1" min="${WEATHER_LIMITS.bilgeKeelArea[0]}" max="${WEATHER_LIMITS.bilgeKeelArea[1]}" id="wx-ak" value="${DEFAULT_WINDAGE.bilgeKeelArea}"></label>
         </div>
-        <p class="note">Hull side from the waterline to the upper deck over the overall length is added to the superstructure area. Ak = 0 means no bilge keels (k = 1.0).</p>
+        <p class="note">Hull side from the waterline to the upper deck over the overall length is added to the superstructure area. Ak = 0 means no bilge keels (k = 1.0). Accepted ranges for this ship: superstructure area 0–${WEATHER_LIMITS.superArea[1].toLocaleString('en-GB')} m², centroid height 0–${WEATHER_LIMITS.superHeight[1]} m, bilge keel area 0–${WEATHER_LIMITS.bilgeKeelArea[1].toLocaleString('en-GB')} m².</p>
       </form>
       <div class="tool-out" id="wx-out" aria-live="polite"></div>
     </div>
@@ -401,11 +408,20 @@ export function createTools(root, model, store, { getResult, onTopic, onLoaded, 
   function renderWeather() {
     const result = getResult();
     if (!result) return;
-    const w = weatherCriterion(model, result, {
-      superArea: Math.max(0, num($('#wx-area')) || 0),
-      superHeight: Math.max(0, num($('#wx-height')) || 0),
-      bilgeKeelArea: Math.max(0, num($('#wx-ak')) || 0),
-    });
+    const input = {
+      superArea: num($('#wx-area')),
+      superHeight: num($('#wx-height')),
+      bilgeKeelArea: num($('#wx-ak')),
+    };
+    const problems = weatherInputProblems(input);
+    if (problems.length) {
+      lastWeather = null;
+      $('#wx-out').innerHTML = `<p class="note is-warn">Check the input: ${problems.map(esc).join('; ')}.</p>`;
+      const canvas = $('#wx-chart');
+      canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
+    const w = weatherCriterion(model, result, input);
     lastWeather = { w, gz: gzFunction(result.stability) };
     const fx = w.factors;
     $('#wx-out').innerHTML = `
