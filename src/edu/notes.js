@@ -19,6 +19,7 @@ export const TOPICS = [
 <div class="formula">Trim (m) = Δ · (LCG − LCB) / (100 · MTC)</div>
 <div class="formula">d<sub>F</sub> = d<sub>eq</sub> + (L/2 − LCF)/L · trim &nbsp;&nbsp; d<sub>A</sub> = d<sub>eq</sub> − (L/2 + LCF)/L · trim</div>
 <p>Signs follow the booklet: positions are measured from midship and are <strong>negative aft</strong>; trim is <strong>negative by the stern</strong>. The simulator solves draft and trim together from the booklet's trimmed hydrostatic table (trims −4 m to +1 m), so the result already contains the change of LCB with trim.</p>
+<p><strong>Summer load line.</strong> The ship may not be loaded deeper than her summer draft (17.019 m extreme, from the booklet's ship data; the Load Line Convention fixes it through the freeboard). The check compares the mid draft and the displacement with the summer draft and the displacement the hydrostatic table gives there. It assumes the ship upright in sea water in the summer zone: list, other zones and dock water are not taken into account, and a few millimetres and tonnes are allowed for rounding in the simulator.</p>
 <p><strong>Heavy-weather forward draft.</strong> The booklet requires at least 5.356 m forward in heavy weather to limit bottom slamming. <strong>Propeller immersion</strong> I/D below 100 % means the blade tip leaves the water.</p>`,
   },
   {
@@ -48,7 +49,7 @@ export const TOPICS = [
     html: `
 <p>Liquid in a slack tank moves to the low side when the ship heels. Its centre of gravity shifts, which acts as if the ship's centre of gravity had risen by</p>
 <div class="formula">GGo = Σ (i<sub>T</sub> · ρ) / Δ</div>
-<p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full or empty tank has no free surface. Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
+<p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full tank has no free surface; an empty one has none either, though a booklet may still tabulate a moment for it (this one does for some tanks, and the tank row shows it). Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
 <p>The IMO Intact Stability Code (Part B 3.1) treats a tank filled to 98 % or more as nominally full; for nominally full cargo tanks it corrects the initial GM with the 98 % surface at 5° heel and uses the actual liquid shifting moments for the GZ curve. Tanks whose level changes during the voyage are taken at the largest free-surface moment they can reach, or, during transfers, at the level of each stage. Booklets often tabulate an actual and a maximum moment for each tank, as this one does.</p>
 <p>Try the <em>All tanks half full</em> scenario: the same weight with every tank slack gives a much smaller GoM.</p>`,
   },
@@ -71,7 +72,7 @@ export const TOPICS = [
 <div class="formula">M<sub>w,hog</sub> = 190 · M · C · L² · B · C<sub>b</sub> · 10⁻³ &nbsp;&nbsp; M<sub>w,sag</sub> = −110 · M · C · L² · B · (C<sub>b</sub> + 0.7) · 10⁻³</div>
 <div class="formula">C = 10.75 − ((300 − L)/100)<sup>1.5</sup> &nbsp; for 90 ≤ L ≤ 300 m</div>
 <p>M is 1.0 between 0.4 L and 0.65 L from the aft end and falls linearly to zero at the ends. The wave shear force F<sub>w</sub> follows the same idea with its own distribution factors F1 and F2. Still-water plus wave load is what the hull girder must resist. The chart shows the rule envelope as a dashed line.</p>
-<p><em>Scope note.</em> UR S11 does not formally apply to oil tankers built to the IACS Common Structural Rules (CSR), which use their own wave-load formulas of the same shape. It is used here to teach the method; permissible still-water values always come from the loading manual. The rules behind the simulator are summarised, with sources, in <code>docs/RULES.md</code> in the source repository.</p>`,
+<p><em>Scope note.</em> UR S11 does not formally apply to oil tankers built to the IACS Common Structural Rules (CSR), which use their own wave-load formulas of the same shape. It is used here to teach the method; permissible still-water values always come from the loading manual. The rules behind the simulator are summarised, with sources, in <a href="https://github.com/MrHakan/stability3d/blob/main/docs/RULES.md" target="_blank" rel="noopener">docs/RULES.md</a> in the source repository.</p>`,
   },
   {
     id: 'deflection',
@@ -130,7 +131,7 @@ export const TOPICS = [
     html: `
 <p>The KN values printed for a loading condition often differ from the cross-curve table read at the same draft and trim — by up to 1.26 m at 70° in the liquid-transfer condition.</p>
 <p>The likely reason is free surface. The simulator, like the IS Code, applies it as a uniform correction GGo · sin θ. The printed curves look as if the actual shift of the liquid in each slack cargo tank was computed at each heel. In a wide tank the real shift at large angles is smaller than the uniform correction suggests, so the printed curve stands higher.</p>
-<p>Modelling the slack cargo tanks as boxes fits the printed values much better: over 567 printed values from 10° to 70° the RMS difference drops from 0.49 m to 0.08 m, although single values still differ by up to 0.7 m. Reading the table at level trim does not help. This supports the explanation without proving how the yard's program worked; the full comparison is in <code>docs/KN-ANALYSIS.md</code>.</p>
+<p>Modelling the slack cargo tanks as boxes fits the printed values much better: over 567 printed values from 10° to 70° the RMS difference drops from 0.49 m to 0.08 m, although single values still differ by up to 0.7 m. Reading the table at level trim does not help. This supports the explanation without proving how the yard's program worked; the full comparison is in <a href="https://github.com/MrHakan/stability3d/blob/main/docs/KN-ANALYSIS.md" target="_blank" rel="noopener">docs/KN-ANALYSIS.md</a>.</p>
 <p>The booklet's own manual method (7.4) uses the uniform correction, like the simulator. With slack cargo tanks the simulator's GZ is lower than the printed curve at large angles; in some conditions without slack cargo it is slightly higher, so it is not conservative in every case.</p>`,
   },
   {
@@ -138,7 +139,7 @@ export const TOPICS = [
     title: 'Saving, sharing and printing',
     html: `
 <p><strong>Save</strong> keeps the loading — every tank volume and density, the constants and the free-surface option — in this browser. Saved conditions stay on this device; nothing is sent anywhere.</p>
-<p><strong>Copy link</strong> puts the whole condition into the address: anyone who opens it gets the same loading, also offline once the app is installed. Fills are rounded to 0.01 %.</p>
+<p><strong>Copy link</strong> puts the whole condition into the address: anyone who opens it gets the same loading, also offline once the app is installed. Fills are rounded to 0.001 %.</p>
 <p><strong>Print</strong> gives a one-page report of the loading, the floating position, the IMO criteria and the strength check — or a PDF with your browser's “Save as PDF”.</p>
 <p>A saved or shared condition goes through the same 98 % limit as the sliders. Only volumes still equal to the booklet condition they came from are kept as printed.</p>`,
   },
@@ -147,7 +148,7 @@ export const TOPICS = [
     title: 'About the data and the method',
     html: `
 <p>The data — hydrostatic and cross-curve tables, Bonjean sections, tank sounding tables, lightweight distribution, permissible limits and the reference conditions — is taken as printed from the trim and stability booklet of a 156k DWT crude oil tanker. Nothing is re-derived.</p>
-<p>Every booklet loading condition is re-calculated and compared with the printed results in <code>docs/VALIDATION.md</code>. Drafts, trim and GoM agree closely; maximum shear force and bending moment are within 2 % for almost all conditions.</p>
+<p>Every booklet loading condition is re-calculated and compared with the printed results in <a href="https://github.com/MrHakan/stability3d/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">docs/VALIDATION.md</a>. Drafts, trim and GoM agree closely; maximum shear force and bending moment are within 2 % for almost all conditions.</p>
 <p>The Bonjean table stops at the perpendiculars. The buoyancy outside them (stern overhang, bulb) is restored as two short end blocks that keep the displacement and LCB of the hydrostatic table — the block length is the one fitted parameter of the model.</p>
 <p><strong>This simulator is for education only. It is not an operational decision tool and not a class-approved loading computer.</strong></p>`,
   },

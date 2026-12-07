@@ -100,6 +100,14 @@ Booklets that tabulate an "actual" and a "maximum" moment per tank, or take cons
 
 The simulator shows several of these items for teaching but is **not** a loading instrument in this sense.
 
+## 6. Summer load line check
+
+The results panel compares the condition with the summer load line: the mid (extreme) draft against the booklet's summer draft, 17.019 m, and the displacement against the displacement the booklet's hydrostatic table gives at that draft (read at 17.000 m moulded, 182,538 t). The summer draft itself comes from the freeboard assigned under the International Convention on Load Lines, 1966; the simulator takes it from the booklet's ship data and does not compute a freeboard.
+
+- **Allowance:** a draft up to 0.005 m and a displacement up to 1 t over the limit still pass. This is a simulator rounding allowance (the equilibrium solver and the table read agree to about this), not a rule figure, and the panel says so.
+- **Limits:** the ship is taken upright in sea water (1.025 t/m³) in the summer zone. A list (for example the *One side only* scenario) is not taken into account, nor are the other load lines (tropical, winter, fresh water) or the dock water allowance.
+- In wave mode the check uses the still-water draft, labelled as such.
+
 ## Sources
 
 1. [IACS UR S11, Longitudinal Strength Standard, Rev.10 (Dec 2020)](https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/05/18115332/ur-s11rev10.pdf)

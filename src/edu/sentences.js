@@ -46,14 +46,37 @@ export function describe(result, limits = 'sea') {
     });
   }
 
-  // Trim and forward draft.
+  // Summer load line check (ship data / booklet hydrostatic table).
+  const ll = result.loadLine;
+  const overloaded = ll && !ll.ok;
+  if (overloaded) {
+    const parts = [];
+    if (ll.overDraft) {
+      parts.push(`mid draft ${f(ll.draftMid)} m exceeds the ${f(ll.summerDraft, 3)} m summer draft by ${f(ll.draftMid - ll.summerDraft)} m`);
+    }
+    if (ll.overDisp) {
+      const overW = Math.round(ll.displacement - ll.summerDisplacement).toLocaleString('en-GB');
+      parts.push(
+        `displacement ${Math.round(ll.displacement).toLocaleString('en-GB')} t exceeds the ${Math.round(ll.summerDisplacement).toLocaleString('en-GB')} t summer limit by ${overW} t`,
+      );
+    }
+    out.push({
+      level: 'err',
+      topic: 'hydrostatics',
+      text: `Overloaded beyond the summer load line (booklet ship data): ${parts.join(' and ')}.`,
+    });
+  }
+
+  // Trim and forward draft (still water).
   const trim = fl.trim;
   const trimText = Math.abs(trim) < 0.05 ? 'on even keel' : `trimmed ${f(Math.abs(trim))} m by the ${trim < 0 ? 'stern' : 'head'}`;
   const hw = result.heavyWeather;
+  const prefix = result.wave ? 'In still water, ship is ' : 'Ship is ';
+  const fwdLabel = result.wave ? 'still-water forward draft' : 'forward draft';
   out.push({
     level: hw.ok ? 'ok' : 'warn',
     topic: 'hydrostatics',
-    text: `Ship is ${trimText}; forward draft ${f(fl.draftFwd)} m is ${hw.ok ? 'above' : 'below'} the ${f(hw.minForeDraft, 3)} m heavy-weather minimum${hw.ok ? '' : ' — risk of bottom slamming'}.`,
+    text: `${prefix}${trimText}; ${fwdLabel} ${f(fl.draftFwd)} m is ${hw.ok ? 'above' : 'below'} the ${f(hw.minForeDraft, 3)} m heavy-weather minimum${hw.ok ? '' : ' — risk of bottom slamming'}.`,
   });
   if (fl.trimOutsideTables || fl.draftOutsideTables) {
     out.push({ level: 'warn', topic: 'hydrostatics', text: 'Draft or trim lies outside the booklet hydrostatic tables (trim −4 to +1 m); results are extrapolated and indicative only.' });
@@ -63,13 +86,15 @@ export function describe(result, limits = 'sea') {
   const failed = st.criteria.filter((c) => !c.pass);
   const hedge = st.qualified ? '' : ' (extrapolated tables — indicative only)';
   out.push({
-    level: failed.length ? 'err' : st.qualified ? 'ok' : 'warn',
+    level: failed.length ? 'err' : st.qualified && !overloaded ? 'ok' : 'warn',
     topic: 'stability',
     text: st.capsize
       ? `GoM ${f(st.gom)} m — there is no positive righting lever: the ship would capsize.`
       : failed.length
         ? `GoM ${f(st.gom)} m — fails ${failed.map((c) => c.label).join(', ')}${hedge}.`
-        : `GoM ${f(st.gom)} m — all six IMO intact stability criteria are met${hedge}.`,
+        : overloaded
+          ? `GoM ${f(st.gom)} m — IMO intact stability criteria are met${hedge}, but the ship is overloaded past the summer load line.`
+          : `GoM ${f(st.gom)} m — all six IMO intact stability criteria are met${hedge}.`,
   });
   if (st.gom < st.minGM) {
     out.push({ level: 'err', topic: 'stability', text: `GoM is below the booklet minimum of ${f(st.minGM)} m for this draft and trim.` });

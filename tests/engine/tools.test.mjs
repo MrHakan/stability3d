@@ -17,6 +17,8 @@ import {
   volumeFromUllage,
 } from '../../src/engine/cargo.js';
 import {
+  DEFAULT_WINDAGE,
+  WEATHER_LIMITS,
   WIND_PRESSURE,
   estimateWindage,
   factorK,
@@ -25,6 +27,7 @@ import {
   factorX2,
   gzFunction,
   weatherCriterion,
+  weatherInputProblems,
 } from '../../src/engine/weather.js';
 import { MARPOL_MIN_GM, interpolateCondition, runSequence, stageSummary } from '../../src/engine/sequence.js';
 import { deckEdgeAngle, floodAngle, stability } from '../../src/engine/stability.js';
@@ -265,6 +268,33 @@ test('weather: the light ship falls outside the IS Code formula range and says s
   const w = weatherCriterion(model, compute(model, preset('typical-01')));
   assert.ok(w.warnings.includes('B/d ≥ 3.5'));
   assert.ok(w.factors.bOverD > 3.5);
+});
+
+test('weather: missing, negative or absurd windage inputs are flagged', () => {
+  assert.deepEqual(weatherInputProblems(DEFAULT_WINDAGE), []);
+  assert.deepEqual(weatherInputProblems({ superArea: 0, superHeight: 0, bilgeKeelArea: 0 }), []);
+  assert.deepEqual(
+    weatherInputProblems({
+      superArea: WEATHER_LIMITS.superArea[1],
+      superHeight: WEATHER_LIMITS.superHeight[1],
+      bilgeKeelArea: WEATHER_LIMITS.bilgeKeelArea[1],
+    }),
+    [],
+  );
+  for (const bad of [
+    { superArea: NaN },
+    { superArea: -500 },
+    { superArea: 1e9 },
+    { superArea: WEATHER_LIMITS.superArea[1] + 1 },
+    { superHeight: NaN },
+    { superHeight: -1 },
+    { superHeight: WEATHER_LIMITS.superHeight[1] + 1 },
+    { bilgeKeelArea: NaN },
+    { bilgeKeelArea: -5 },
+    { bilgeKeelArea: WEATHER_LIMITS.bilgeKeelArea[1] + 1 },
+  ]) {
+    assert.ok(weatherInputProblems({ ...DEFAULT_WINDAGE, ...bad }).length > 0, JSON.stringify(bad));
+  }
 });
 
 test('weather: GZ is mirrored for heel to the other side', () => {

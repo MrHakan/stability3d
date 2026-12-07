@@ -23,6 +23,29 @@ export const factorS = (period) => lerpClamped(S.x, S.y, period);
 /** Default teaching windage: superstructure, funnel and deck gear above the upper deck. */
 export const DEFAULT_WINDAGE = { superArea: 650, superHeight: 9, bilgeKeelArea: 0 };
 
+/** Plausible input bounds for the weather-criterion tool on this reference tanker. */
+export const WEATHER_LIMITS = {
+  superArea: [0, 10000], // m² lateral superstructure area above upper deck (LOA 274.5 m)
+  superHeight: [0, 50], // m centroid height above upper deck
+  bilgeKeelArea: [0, 1000], // m² total bilge-keel area Ak
+};
+
+/** Input problems as short messages ([] when the input can be worked). */
+export function weatherInputProblems({ superArea, superHeight, bilgeKeelArea }) {
+  const out = [];
+  const fin = (v) => typeof v === 'number' && Number.isFinite(v);
+  const [minA, maxA] = WEATHER_LIMITS.superArea;
+  const [minH, maxH] = WEATHER_LIMITS.superHeight;
+  const [minAk, maxAk] = WEATHER_LIMITS.bilgeKeelArea;
+  if (!fin(superArea) || superArea < minA) out.push('superstructure area missing or negative');
+  else if (superArea > maxA) out.push(`superstructure area above ${maxA.toLocaleString('en-GB')} m²`);
+  if (!fin(superHeight) || superHeight < minH) out.push('centroid height missing or negative');
+  else if (superHeight > maxH) out.push(`centroid height above ${maxH} m`);
+  if (!fin(bilgeKeelArea) || bilgeKeelArea < minAk) out.push('bilge-keel area missing or negative');
+  else if (bilgeKeelArea > maxAk) out.push(`bilge-keel area above ${maxAk.toLocaleString('en-GB')} m²`);
+  return out;
+}
+
 /**
  * Lateral windage area A (m²) and its centroid height above the baseline for a moulded draft:
  * the hull side between the waterline and the upper deck over the overall length, plus an

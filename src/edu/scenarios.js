@@ -13,7 +13,8 @@ function base(model, conditions) {
   const tanks = {};
   for (const [id, e] of Object.entries(cond.tanks)) {
     const t = model.tankById.get(id);
-    if (t && t.group !== 'cargo' && t.group !== 'ballast') tanks[id] = { volume: e.volume, sg: e.sg };
+    // Cap at tank capacity: some printed consumable weights round slightly above 100 % (e.g. CYL.O.MEASUR.T).
+    if (t && t.group !== 'cargo' && t.group !== 'ballast') tanks[id] = { volume: Math.min(e.volume, t.capacity), sg: e.sg };
   }
   return { tanks, constants: cond.constants };
 }

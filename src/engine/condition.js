@@ -49,8 +49,11 @@ export function loadCondition(model, condition) {
     const sg = entry.sg ?? tank.defaultSg;
     const volume = entry.volume ?? ((entry.fill ?? 0) / 100) * tank.capacity;
     const s = tankState(tank, volume, sg, condition.fsmMode);
-    // A booklet preset may carry the printed free-surface moment for the tank (taken as is); the
-    // 'max' option replaces it with the tank's maximum.
+    // A booklet preset carries the printed free-surface moment for the tank, including empty trim/
+    // ballast tanks (e.g. No. 6 WBT P/S and APT, ~67,924 t·m / ~0.4 m GGo in full-load conditions).
+    // Keeping printed entry.fsm on unmodified booklet tanks is required to hold docs/VALIDATION.md
+    // within ±2 %; the UI flags carried booklet FSM in the tank row. Edited tanks drop entry.fsm
+    // and compute 0 FSM when empty or pressed full; 'max' mode always recomputes from tank tables.
     if (Number.isFinite(entry.fsm) && condition.fsmMode !== 'max') s.fsm = entry.fsm;
     if (s.weight <= 0 && !(s.fsm > 0)) continue;
     items.push({ id, name: tank.name, group: tank.group, kind: 'tank', xAft: tank.xAft, xFwd: tank.xFwd, ...s });

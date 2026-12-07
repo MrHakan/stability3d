@@ -57,11 +57,18 @@ export function createPlan(svg, model, { onSelect }) {
 
   const shapes = new Map();
   const tanks = model.tanks.filter((t) => ON_PLAN.has(t.group));
-  for (const t of tanks) {
+  const tankIds = tanks.map((t) => t.id);
+  const setTabStop = (id) => {
+    if (!shapes.has(id)) return;
+    for (const [k, s] of shapes) s.g.setAttribute('tabindex', k === id ? '0' : '-1');
+  };
+  for (let i = 0; i < tanks.length; i += 1) {
+    const t = tanks[i];
     const boxes = tankBoxes(model, t);
     const b = boxes[0];
     const isCargo = t.group === 'cargo';
-    const g = el('g', { class: `plan-tank plan-${t.group}`, tabindex: '0', role: 'button', 'data-id': t.id });
+    // Roving tabindex: only one tank cell is in the Tab order; arrow keys move across the plan.
+    const g = el('g', { class: `plan-tank plan-${t.group}`, tabindex: i === 0 ? '0' : '-1', role: 'button', 'data-id': t.id });
     const title = el('title');
     title.textContent = t.name;
     const x = b.x0;
@@ -75,9 +82,25 @@ export function createPlan(svg, model, { onSelect }) {
     const label = el('text', { x: x + w / 2, y: y + h / 2, class: labelCls });
     label.textContent = shortName(t);
     g.append(title, frame, fill, levelLine, label);
-    const select = () => onSelect?.(t.id);
+    const select = () => {
+      setTabStop(t.id);
+      onSelect?.(t.id);
+    };
     g.addEventListener('click', select);
+    g.addEventListener('focus', () => setTabStop(t.id));
     g.addEventListener('keydown', (e) => {
+      let nextIdx = null;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') nextIdx = (i + 1) % tankIds.length;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') nextIdx = (i - 1 + tankIds.length) % tankIds.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tankIds.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        const nextId = tankIds[nextIdx];
+        setTabStop(nextId);
+        shapes.get(nextId).g.focus();
+        return;
+      }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         select();
@@ -105,6 +128,7 @@ export function createPlan(svg, model, { onSelect }) {
   );
 
   function update(fillOf, selected) {
+    if (selected && shapes.has(selected)) setTabStop(selected);
     for (const [id, s] of shapes) {
       const f = Math.max(0, Math.min(100, fillOf(id)));
       const fw = (f / 100) * s.w;

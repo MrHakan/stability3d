@@ -21,6 +21,7 @@
   </script>
 </head>
 <body>
+  <a class="skip-link" href="#tank-groups">Skip to tanks</a>
   <a class="skip-link" href="#results">Skip to results</a>
 
   <header class="topbar">
@@ -73,7 +74,7 @@
       <p class="note file-status" id="file-status" role="status" aria-live="polite"></p>
 
       <div class="plan-wrap">
-        <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; choose a tank to edit it"></svg>
+        <svg id="tank-plan" class="tank-plan" role="group" aria-label="Tank plan, plan view; use arrow keys to move between tanks and Enter to edit"></svg>
       </div>
 
       <div class="scenario-list" aria-label="Loading mistakes">
@@ -81,7 +82,7 @@
         <div class="chips" id="scenario-chips"></div>
       </div>
 
-      <div id="tank-groups" class="tank-groups"></div>
+      <div id="tank-groups" class="tank-groups" tabindex="-1"></div>
     </aside>
 
 
@@ -187,7 +188,8 @@
       <div class="help-body">
         <p><strong>Educational use only. This is not an operational decision tool and not a class-approved loading computer.</strong></p>
         <p>All ship data — hydrostatics, cross curves, Bonjean sections, tank tables, lightweight distribution, permissible still-water limits and the reference loading conditions — is taken as printed from the trim and stability booklet of a 156k DWT crude oil tanker. The vessel is not identified.</p>
-        <p>Every booklet loading condition is re-calculated by the simulator; the comparison is published in <a href="./docs/VALIDATION.md">docs/VALIDATION.md</a>.</p>
+        <p>Every booklet loading condition is re-calculated by the simulator; the comparison is published in <a href="https://github.com/MrHakan/stability3d/blob/main/docs/VALIDATION.md" target="_blank" rel="noopener">docs/VALIDATION.md</a>.</p>
+        <p>Source code and documentation: <a href="https://github.com/MrHakan/stability3d" target="_blank" rel="noopener">github.com/MrHakan/stability3d</a>.</p>
         <p>Signs follow the booklet: longitudinal positions from midship, negative aft; trim negative by the stern; bending moment positive in hogging.</p>
         <p id="about-version"></p>
       </div>

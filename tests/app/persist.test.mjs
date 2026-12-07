@@ -3,18 +3,22 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildModel } from '../../src/engine/index.js';
 import { presetFromBooklet } from '../../src/engine/presets.js';
-import { createStore } from '../../src/app/store.js';
+import { createStore, matchesBooklet, parseTankSg } from '../../src/app/store.js';
 import {
+  CURRENT_KEY,
   FORMAT,
   STORAGE_KEY,
+  clearCurrent,
   decodeShare,
   deleteRecord,
   encodeShare,
   SEQUENCE_KEY,
   listSaved,
   listSequence,
+  loadCurrent,
   SHARE_VERSION,
   restore,
+  saveCurrent,
   saveSequence,
   saveRecord,
   snapshot,
@@ -22,6 +26,8 @@ import {
 import { compute } from '../../src/engine/index.js';
 import { reportHtml, worstStrength } from '../../src/ui/report.js';
 import { TOPICS, topicById } from '../../src/edu/notes.js';
+import { SCENARIOS, buildScenario } from '../../src/edu/scenarios.js';
+import { makeQuestion } from '../../src/edu/quiz.js';
 import { loadConditions, loadData } from '../engine/load-data.mjs';
 
 const model = buildModel(loadData());
@@ -299,4 +305,104 @@ test('report: lists every loaded tank, the criteria and the strength verdict', (
 test('notes: the tool topics exist and every help id in the tools view resolves', () => {
   for (const id of ['draft-survey', 'ullage', 'sequence', 'weather', 'kn-booklet', 'save']) assert.ok(topicById(id), id);
   assert.equal(new Set(TOPICS.map((t) => t.id)).size, TOPICS.length, 'unique ids');
+});
+
+test('store: density parser and setTankSg reject out-of-range, zero, negative, blank and non-numeric inputs', () => {
+  for (const ok of ['0.6', '0.887', '1.025', '1.6', '0,92']) {
+    assert.equal(parseTankSg(ok).ok, true, ok);
+  }
+  for (const bad of ['2.5', '0.5', '0', '-1', '', '   ', 'abc', NaN, null]) {
+    const r = parseTankSg(bad);
+    assert.equal(r.ok, false, String(bad));
+    assert.ok(r.reason.length > 0);
+  }
+  const store = loadedStore('typical-16');
+  const beforeSg = store.state.tanks['no-1-c-o-t-p'].sg;
+  const beforeVol = store.state.tanks['no-1-c-o-t-p'].volume;
+  for (const bad of [2.5, 0.5, 0, -1, NaN, Infinity]) {
+    assert.equal(store.setTankSg('no-1-c-o-t-p', bad), false, String(bad));
+    assert.equal(store.state.tanks['no-1-c-o-t-p'].sg, beforeSg);
+    assert.equal(store.state.tanks['no-1-c-o-t-p'].volume, beforeVol);
+  }
+  assert.equal(store.setTankSg('no-1-c-o-t-p', 0.91), true);
+  assert.equal(store.state.tanks['no-1-c-o-t-p'].sg, 0.91);
+});
+
+test('store: emptying and refilling a cargo tank preserves its density', () => {
+  const store = loadedStore('typical-16');
+  near(store.state.tanks['no-2-c-o-t-p'].sg, 0.887, 1e-9);
+  store.setTankFill('no-2-c-o-t-p', 0);
+  assert.equal(store.state.tanks['no-2-c-o-t-p'].volume, 0);
+  near(store.state.tanks['no-2-c-o-t-p'].sg, 0.887, 1e-9);
+  store.setTankFill('no-2-c-o-t-p', 98);
+  near(store.state.tanks['no-2-c-o-t-p'].sg, 0.887, 1e-9, 'density kept after empty and refill');
+  // Group fill 0 % → 98 % also preserves the cargo density.
+  store.setGroupFill('cargo', 0);
+  store.setGroupFill('cargo', 98);
+  near(store.state.tanks['no-3-c-o-t-p'].sg, 0.887, 1e-9, 'group empty and refill keeps density');
+});
+
+test('store & persist: matchesBooklet survives Max FSM toggle and unedited booklet share round trip', () => {
+  const store = loadedStore('typical-13');
+  assert.equal(matchesBooklet(model, conditions, store.state), true);
+  store.set('fsmMode', 'max');
+  assert.equal(matchesBooklet(model, conditions, store.state), false);
+  store.set('fsmMode', 'actual');
+  assert.equal(matchesBooklet(model, conditions, store.state), true);
+
+  for (const id of ['typical-13', 'typical-10']) {
+    const src = loadedStore(id);
+    const rec = decodeShare(model, encodeShare(model, snapshot(src.state, id)));
+    const rx = createStore(model, conditions);
+    rx.loadRecord(restore(model, rec, conditions, SCENARIOS.map((s) => s.id)));
+    assert.equal(matchesBooklet(model, conditions, rx.state), true, `${id} matches booklet after share`);
+  }
+  store.setTankFill('no-1-c-o-t-p', 50);
+  assert.equal(matchesBooklet(model, conditions, store.state), false);
+});
+
+test('persist: working draft saves, loads and clears cleanly', () => {
+  const storage = memoryStorage();
+  assert.equal(loadCurrent(storage), null);
+  const store = loadedStore('typical-13');
+  store.setTankFill('no-1-c-o-t-p', 0);
+  saveCurrent(storage, snapshot(store.state, 'Draft'));
+  const loaded = loadCurrent(storage);
+  assert.equal(loaded.name, 'Draft');
+  clearCurrent(storage);
+  assert.equal(loadCurrent(storage), null);
+  storage.setItem(CURRENT_KEY, '{broken');
+  assert.equal(loadCurrent(storage), null);
+});
+
+test('persist: unedited scenarios and quiz loadings round-trip via share link with zero capped tanks and matching displacement', () => {
+  const scenarioIds = SCENARIOS.map((s) => s.id);
+  for (const s of SCENARIOS) {
+    const store = createStore(model, conditions);
+    store.loadScenario(buildScenario(model, conditions, s.id));
+    const before = compute(model, store.condition());
+    const code = encodeShare(model, snapshot(store.state, s.label));
+    const r = restore(model, decodeShare(model, code), conditions, scenarioIds);
+    assert.equal(r.capped, 0, `${s.id} must not report capped tanks`);
+    assert.equal(r.name, s.label);
+    const rx = createStore(model, conditions);
+    rx.loadRecord(r);
+    const after = compute(model, rx.condition());
+    near(after.float.displacement, before.float.displacement, 0.1, `${s.id} displacement`);
+  }
+
+  for (const seed of [1, 42, 12345]) {
+    const q = makeQuestion(model, conditions, seed);
+    const store = createStore(model, conditions);
+    store.loadScenario({ id: 'quiz', name: 'Quiz loading', tanks: q.condition.tanks, constants: q.condition.constants });
+    const before = compute(model, store.condition());
+    const code = encodeShare(model, snapshot(store.state, store.state.recordName));
+    const r = restore(model, decodeShare(model, code), conditions, scenarioIds);
+    assert.equal(r.capped, 0, `quiz seed ${seed} must not report capped tanks`);
+    assert.equal(r.name, 'Quiz loading');
+    const rx = createStore(model, conditions);
+    rx.loadRecord(r);
+    const after = compute(model, rx.condition());
+    near(after.float.displacement, before.float.displacement, 0.1, `quiz seed ${seed} displacement`);
+  }
 });
