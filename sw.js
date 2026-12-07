@@ -1,7 +1,7 @@
 // Offline cache for Stability 3D. Bump VERSION on every release; the CI check verifies that
 // every shipped module, data file and asset is listed in PRECACHE.
 
-const VERSION = 'stability3d-v0.3.1';
+const VERSION = 'stability3d-v0.3.2';
 
 const PRECACHE = [
   './',

@@ -29,7 +29,7 @@ import {
 import { createTools } from '../ui/tools-view.js';
 import { reportHtml } from '../ui/report.js';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.3.2';
 
 /** localStorage, or a throw-away map when it is blocked (private mode, file://); `persistent` tells which. */
 function safeStorage() {
@@ -74,18 +74,31 @@ async function main() {
   let lastPresetId = 'typical-04'; // remembered for Reset even after Empty all
   let pristineScenario = false; // true while a scenario is loaded without tank edits
   let suppressDraft = false; // avoids writing a working draft during programmatic loads
-  // Once the loading is edited, the address no longer names it: drop ?c= and ?condition= (keep
-  // the rest) so a reload restores the edit instead of the shared or named condition.
-  const dropLoadParams = () => {
-    const url = new URL(location.href);
-    if (!url.searchParams.has(SHARE_PARAM) && !url.searchParams.has('condition')) return;
-    url.searchParams.delete(SHARE_PARAM);
-    url.searchParams.delete('condition');
-    history.replaceState(history.state, '', url);
+  // When the page was opened on an address that names a loading (?c= or ?condition=), the address
+  // follows the loading: an edit drops both (keeping the rest) so a reload restores the edit, and an
+  // unchanged booklet condition is written back as ?condition=. A plain address is left alone. The
+  // entry carries the flag in history.state, so it still follows after a reload of the edited page.
+  const startUrl = new URL(location.href);
+  const addressNamesLoad = startUrl.searchParams.has(SHARE_PARAM) || startUrl.searchParams.has('condition')
+    || history.state?.follow === true;
+  const followAddress = () => {
+    if (!addressNamesLoad) return;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.delete(SHARE_PARAM);
+      if (isUnchangedPreset()) url.searchParams.set('condition', state.presetId);
+      else url.searchParams.delete('condition');
+      if (url.href !== location.href || history.state?.follow !== true) {
+        history.replaceState({ ...(history.state ?? {}), follow: true }, '', url);
+      }
+    } catch {
+      // A sandboxed frame may refuse replaceState; the loading itself is unaffected.
+    }
   };
   const storeDraft = (name) => {
     if (isUnchangedPreset()) clearCurrent(storage);
     else saveCurrent(storage, snapshot(state, name));
+    followAddress();
   };
 
   // ── Preset menu ───────────────────────────────────────────────────────
@@ -163,7 +176,10 @@ async function main() {
     if (id.startsWith('scn-')) store.loadScenario(buildScenario(model, conditions, id));
     else store.loadPreset(id);
     suppressDraft = false;
-    if (!keepDraft) clearCurrent(storage);
+    if (!keepDraft) {
+      clearCurrent(storage);
+      followAddress();
+    }
     syncSelect();
   };
   select.addEventListener('change', () => {
@@ -311,13 +327,7 @@ async function main() {
   store.on((_s, what) => {
     if (what === 'condition' || what === 'fsmMode') {
       if (!suppressDraft && what === 'condition') pristineScenario = false;
-      if (!suppressDraft) {
-        if (isUnchangedPreset()) clearCurrent(storage);
-        else {
-          saveCurrent(storage, snapshot(state, conditionName()));
-          dropLoadParams();
-        }
-      }
+      if (!suppressDraft) storeDraft(conditionName());
       syncSelect();
       recompute();
     } else if (['wave', 'waveLength', 'waveHeight', 'crestX'].includes(what)) recompute();
@@ -428,6 +438,7 @@ async function main() {
       panel.clearMessages();
       store.loadScenario({ id: 'quiz', name: 'Quiz loading', tanks: condition.tanks, constants: condition.constants });
       syncSelect();
+      say('');
     },
     onTopic: openHelp,
   });
@@ -499,6 +510,7 @@ async function main() {
         if (state.recordName === rec.name) {
           state.recordName = null;
           state.recordClean = false;
+          storeDraft(conditionName()); // the working draft no longer carries the deleted name
           syncSelect();
         }
         say(`Deleted “${rec.name}”.`);

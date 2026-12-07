@@ -22,7 +22,6 @@ export function createTankPanel(root, model, store) {
   };
   const clearRowMsg = (r) => {
     r.msg.textContent = '';
-    r.sg.removeAttribute('aria-invalid');
   };
 
   for (const group of GROUP_ORDER) {

@@ -285,6 +285,8 @@ await step('load line check, typed fill, density message and reload after editin
   await row.locator('.tank-pct input').fill('75.3');
   await row.locator('.tank-pct input').press('Enter');
   await p.waitForFunction(() => !new URL(location.href).searchParams.has('condition'), null, { timeout: 5000 });
+  // The result is recomputed on the next animation frame, which can be slow beside other pages.
+  await p.waitForFunction(() => window.__stability3d.result.float.displacement < 181000, null, { timeout: 15000 });
   assert((await row.locator('.tank-slider').inputValue()) === '75.3', `slider ${await row.locator('.tank-slider').inputValue()}`);
   // A density out of range is put back, with a message and without marking the field invalid.
   const sg = row.locator('.tank-sg input');
@@ -299,15 +301,64 @@ await step('load line check, typed fill, density message and reload after editin
   await row.locator('.tank-pct input').fill('');
   await row.locator('.tank-pct input').dispatchEvent('change');
   assert((await row.locator('[data-msg]').innerText()) === '', 'blank fill clears the message');
-  await p.waitForTimeout(200);
   const edited = await p.evaluate(() => window.__stability3d.result.float.displacement);
   assert(edited < 181000, `the typed fill took effect: ${edited}`);
   await p.reload();
-  await p.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
-  await p.waitForTimeout(200);
-  const back = await p.evaluate(() => window.__stability3d.result.float.displacement);
-  assert(Math.abs(back - edited) < 0.5, `reload restores the edit: ${back} vs ${edited}`);
+  await p.waitForFunction((e) => Math.abs(window.__stability3d?.result?.float.displacement - e) < 0.5, edited, { timeout: 30000 })
+    .catch(() => assert(false, 'reload restores the edit'));
   assert((await p.locator('#file-status').innerText()).includes('Restored'), 'status says restored');
+  await p.close();
+  await ctx.close();
+  await page.bringToFront();
+});
+
+await step('the address follows the loading: an edit on a share link, Reset and a menu pick', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  await p.bringToFront();
+  const disp = () => p.evaluate(() => window.__stability3d.result.float.displacement);
+  // The result is recomputed on an animation frame, which can be slow beside other pages: wait for it.
+  const settle = (pred, arg, msg) => p.waitForFunction(pred, arg, { timeout: 30000 }).catch(() => assert(false, msg));
+  const ready = () => settle(() => window.__stability3d?.result, null, 'page ready');
+  // A share link, edited, then reloaded: the edit comes back.
+  await p.goto(`${base}?condition=typical-13`);
+  await ready();
+  const booklet = await disp();
+  const code = await p.evaluate(async () => {
+    const { encodeShare, snapshot } = await import('./src/app/persist.js');
+    const s = window.__stability3d;
+    return encodeShare(s.model, snapshot(s.state, 'Shared'));
+  });
+  await p.goto(`${base}?mode=sim&c=${code}`);
+  await ready();
+  assert(new URL(p.url()).searchParams.has('c'), 'an unedited share link keeps its address');
+  const pct = p.locator('.tank-row').first().locator('.tank-pct input');
+  await pct.fill('40');
+  await pct.press('Enter');
+  await p.waitForFunction(() => !new URL(location.href).searchParams.has('c'), null, { timeout: 5000 });
+  assert(new URL(p.url()).searchParams.get('mode') === 'sim', 'other parameters kept');
+  await settle((b) => Math.abs(window.__stability3d.result.float.displacement - b) > 1000, booklet, 'the edit took effect');
+  const edited = await disp();
+  await p.reload();
+  await settle((e) => Math.abs(window.__stability3d?.result?.float.displacement - e) < 0.5, edited, 'reload restores the edit made on a share link');
+  // On a page opened as ?condition=, an edit and then Reset write the booklet condition back to the
+  // address, so a reload shows it.
+  await p.goto(`${base}?condition=typical-13`);
+  await ready();
+  await pct.fill('40');
+  await pct.press('Enter');
+  await p.waitForFunction(() => !new URL(location.href).searchParams.has('condition'), null, { timeout: 5000 });
+  // A reload of the edited page still follows: Reset then writes the condition back.
+  await p.reload();
+  await ready();
+  await p.click('#reset-btn');
+  await p.waitForFunction(() => new URL(location.href).searchParams.get('condition') === 'typical-13', null, { timeout: 5000 });
+  await p.reload();
+  await settle((b) => Math.abs(window.__stability3d?.result?.float.displacement - b) < 0.5, booklet, 'reload after Reset shows the booklet condition');
+  // A condition picked from the menu replaces the one named in the address.
+  await p.selectOption('#preset-select', 'typical-39');
+  await p.waitForFunction(() => new URL(location.href).searchParams.get('condition') === 'typical-39', null, { timeout: 5000 });
   await p.close();
   await ctx.close();
   await page.bringToFront();
