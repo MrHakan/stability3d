@@ -349,6 +349,9 @@ await step('the address follows the loading: an edit on a share link, Reset and 
   await pct.fill('40');
   await pct.press('Enter');
   await p.waitForFunction(() => !new URL(location.href).searchParams.has('condition'), null, { timeout: 5000 });
+  // A reload of the edited page still follows: Reset then writes the condition back.
+  await p.reload();
+  await ready();
   await p.click('#reset-btn');
   await p.waitForFunction(() => new URL(location.href).searchParams.get('condition') === 'typical-13', null, { timeout: 5000 });
   await p.reload();

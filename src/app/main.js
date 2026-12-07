@@ -76,9 +76,11 @@ async function main() {
   let suppressDraft = false; // avoids writing a working draft during programmatic loads
   // When the page was opened on an address that names a loading (?c= or ?condition=), the address
   // follows the loading: an edit drops both (keeping the rest) so a reload restores the edit, and an
-  // unchanged booklet condition is written back as ?condition=. A plain address is left alone.
+  // unchanged booklet condition is written back as ?condition=. A plain address is left alone. The
+  // entry carries the flag in history.state, so it still follows after a reload of the edited page.
   const startUrl = new URL(location.href);
-  const addressNamesLoad = startUrl.searchParams.has(SHARE_PARAM) || startUrl.searchParams.has('condition');
+  const addressNamesLoad = startUrl.searchParams.has(SHARE_PARAM) || startUrl.searchParams.has('condition')
+    || history.state?.follow === true;
   const followAddress = () => {
     if (!addressNamesLoad) return;
     try {
@@ -86,7 +88,9 @@ async function main() {
       url.searchParams.delete(SHARE_PARAM);
       if (isUnchangedPreset()) url.searchParams.set('condition', state.presetId);
       else url.searchParams.delete('condition');
-      if (url.href !== location.href) history.replaceState(history.state, '', url);
+      if (url.href !== location.href || history.state?.follow !== true) {
+        history.replaceState({ ...(history.state ?? {}), follow: true }, '', url);
+      }
     } catch {
       // A sandboxed frame may refuse replaceState; the loading itself is unaffected.
     }
@@ -434,6 +438,7 @@ async function main() {
       panel.clearMessages();
       store.loadScenario({ id: 'quiz', name: 'Quiz loading', tanks: condition.tanks, constants: condition.constants });
       syncSelect();
+      say('');
     },
     onTopic: openHelp,
   });
