@@ -52,7 +52,7 @@ export function describe(result, limits = 'sea') {
   if (overloaded) {
     const parts = [];
     if (ll.overDraft) {
-      parts.push(`mean draft ${f(ll.draftMid)} m exceeds the ${f(ll.summerDraft, 3)} m summer draft by ${f(ll.draftMid - ll.summerDraft)} m`);
+      parts.push(`mid draft ${f(ll.draftMid)} m exceeds the ${f(ll.summerDraft, 3)} m summer draft by ${f(ll.draftMid - ll.summerDraft)} m`);
     }
     if (ll.overDisp) {
       const overW = Math.round(ll.displacement - ll.summerDisplacement).toLocaleString('en-GB');

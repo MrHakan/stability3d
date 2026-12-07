@@ -269,6 +269,50 @@ await step('save, open and share a condition', async () => {
   await p2.close();
 });
 
+await step('load line check, typed fill, density message and reload after editing a shared condition', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  await p.bringToFront(); // results are recomputed on animation frames, which a background page does not get
+  await p.goto(`${base}?condition=typical-39`);
+  await p.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  const ll = p.locator('.load-line-check');
+  assert((await ll.locator('.pill').innerText()) === 'Pass', 'typical-39 passes the load line');
+  const note = await ll.locator('.ll-note').innerText();
+  assert(note.includes('rounding allowance of 5 mm and 1 t') && note.includes('not a rule figure'), `allowance named: ${note}`);
+  // Typed fill: the slider follows to 0.1 %, and the address no longer names the booklet condition.
+  const row = p.locator('.tank-row').first();
+  await row.locator('.tank-pct input').fill('75.3');
+  await row.locator('.tank-pct input').press('Enter');
+  await p.waitForFunction(() => !new URL(location.href).searchParams.has('condition'), null, { timeout: 5000 });
+  assert((await row.locator('.tank-slider').inputValue()) === '75.3', `slider ${await row.locator('.tank-slider').inputValue()}`);
+  // A density out of range is put back, with a message and without marking the field invalid.
+  const sg = row.locator('.tank-sg input');
+  const sg0 = await sg.inputValue();
+  await sg.fill('2.5');
+  await sg.press('Enter');
+  await sg.blur();
+  assert((await row.locator('[data-msg]').innerText()).length > 0, 'density message shown');
+  assert((await sg.inputValue()) === sg0, 'density put back');
+  assert((await sg.getAttribute('aria-invalid')) === null, 'not marked invalid once put back');
+  // A blank fill clears the message.
+  await row.locator('.tank-pct input').fill('');
+  await row.locator('.tank-pct input').dispatchEvent('change');
+  assert((await row.locator('[data-msg]').innerText()) === '', 'blank fill clears the message');
+  await p.waitForTimeout(200);
+  const edited = await p.evaluate(() => window.__stability3d.result.float.displacement);
+  assert(edited < 181000, `the typed fill took effect: ${edited}`);
+  await p.reload();
+  await p.waitForFunction(() => window.__stability3d?.result, null, { timeout: 30000 });
+  await p.waitForTimeout(200);
+  const back = await p.evaluate(() => window.__stability3d.result.float.displacement);
+  assert(Math.abs(back - edited) < 0.5, `reload restores the edit: ${back} vs ${edited}`);
+  assert((await p.locator('#file-status').innerText()).includes('Restored'), 'status says restored');
+  await p.close();
+  await ctx.close();
+  await page.bringToFront();
+});
+
 await step('print report is filled before printing', async () => {
   await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   const html = await page.locator('#print-report').innerHTML();

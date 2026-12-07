@@ -74,13 +74,25 @@ async function main() {
   let lastPresetId = 'typical-04'; // remembered for Reset even after Empty all
   let pristineScenario = false; // true while a scenario is loaded without tank edits
   let suppressDraft = false; // avoids writing a working draft during programmatic loads
+  // Once the loading is edited, the address no longer names it: drop ?c= and ?condition= (keep
+  // the rest) so a reload restores the edit instead of the shared or named condition.
+  const dropLoadParams = () => {
+    const url = new URL(location.href);
+    if (!url.searchParams.has(SHARE_PARAM) && !url.searchParams.has('condition')) return;
+    url.searchParams.delete(SHARE_PARAM);
+    url.searchParams.delete('condition');
+    history.replaceState(history.state, '', url);
+  };
+  const storeDraft = (name) => {
+    if (isUnchangedPreset()) clearCurrent(storage);
+    else saveCurrent(storage, snapshot(state, name));
+  };
 
   // ── Preset menu ───────────────────────────────────────────────────────
   const select = $('#preset-select');
   const customOpt = document.createElement('option');
   customOpt.value = '__custom__';
-  customOpt.hidden = true;
-  select.append(customOpt);
+  // Shown only while the loading is edited: added and removed, since Safari ignores a hidden option.
   for (const g of PRESET_GROUPS) {
     const og = document.createElement('optgroup');
     og.label = g.label;
@@ -127,10 +139,10 @@ async function main() {
   };
   const syncSelect = () => {
     if (isUnchangedPreset() && presetOptionLabel(state.presetId)) {
-      customOpt.hidden = true;
+      customOpt.remove();
       select.value = state.presetId;
     } else {
-      customOpt.hidden = false;
+      if (!customOpt.isConnected) select.prepend(customOpt);
       customOpt.textContent = conditionName();
       select.value = '__custom__';
     }
@@ -141,6 +153,8 @@ async function main() {
   const choose = (id, { keepDraft = false } = {}) => {
     if (!known(id)) id = 'typical-04';
     lastPresetId = id;
+    const status = $('#file-status');
+    if (status) status.textContent = '';
     pristineScenario = id.startsWith('scn-');
     suppressDraft = true;
     panel?.clearMessages();
@@ -299,7 +313,10 @@ async function main() {
       if (!suppressDraft && what === 'condition') pristineScenario = false;
       if (!suppressDraft) {
         if (isUnchangedPreset()) clearCurrent(storage);
-        else saveCurrent(storage, snapshot(state, conditionName()));
+        else {
+          saveCurrent(storage, snapshot(state, conditionName()));
+          dropLoadParams();
+        }
       }
       syncSelect();
       recompute();
@@ -449,7 +466,7 @@ async function main() {
     if (r.presetId && known(r.presetId)) lastPresetId = r.presetId;
     $('#fsm-max').checked = state.fsmMode === 'max';
     suppressDraft = false;
-    if (clearDraft) clearCurrent(storage);
+    if (clearDraft) storeDraft(r.name);
     syncSelect();
     const notes = [];
     if (r.capped) notes.push(`${r.capped} tank${r.capped > 1 ? 's' : ''} capped at the filling limit`);
@@ -504,7 +521,7 @@ async function main() {
     try {
       saveRecord(storage, snapshot(state, name));
       store.nameRecord(name);
-      clearCurrent(storage);
+      storeDraft(name);
       syncSelect();
       say(persistent ? `Saved “${name}”.` : `Saved “${name}” for this session only: browser storage is blocked, so it is lost when the page closes.`);
     } catch {
@@ -558,7 +575,10 @@ async function main() {
       $('#fsm-max').checked = state.fsmMode === 'max';
       syncSelect();
       if (info?.message) say(info.message);
-      if (info?.switchToSim) setMode('sim');
+      if (info?.switchToSim) {
+        setMode('sim');
+        $('#tab-sim')?.focus();
+      }
     },
   });
 

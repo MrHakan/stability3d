@@ -351,10 +351,6 @@ input[type='range']::-moz-range-thumb {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tank-slider { grid-area: slider; width: 100%; }
-.tank-fill {
-  text-align: right; white-space: nowrap; min-width: 48px;
-  font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--text-2);
-}
 .tank-pct {
   grid-area: pct; justify-self: end;
   display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
@@ -550,6 +546,7 @@ body[data-heat='none'] .legend { opacity: 0; pointer-events: none; }
 .load-line-check .ll-label { font-weight: 600; color: var(--text); }
 .load-line-check .ll-label small { font-weight: 400; color: var(--text-3); }
 .load-line-check .ll-detail { margin-top: 2px; font-size: 11.5px; color: var(--text-2); }
+.load-line-check .ll-note { margin-top: 2px; font-size: 10.5px; color: var(--text-3, var(--text-2)); }
 .load-line-check.fail .ll-detail { color: var(--text); }
 
 /* Longitudinal strength bars */

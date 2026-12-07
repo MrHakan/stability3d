@@ -87,7 +87,8 @@ export function renderCriteria(root, result) {
           <span class="ll-label">Summer load line <small>(booklet ship data)</small></span>
           <span class="pill ${ll.ok ? 'pill-ok' : 'pill-err'}">${ll.ok ? 'Pass' : 'Overloaded'}</span>
         </div>
-        <div class="ll-detail">Mid draft ${f(ll.draftMid, 3)} m (max ${f(ll.summerDraft, 3)} m) · Δ ${f(ll.displacement, 0)} t (max ${f(ll.summerDisplacement, 0)} t)</div>
+        <div class="ll-detail">Mid draft${result.wave ? ' (still water)' : ''} ${f(ll.draftMid, 3)} m (max ${f(ll.summerDraft, 3)} m) · Δ ${f(ll.displacement, 0)} t (max ${f(ll.summerDisplacement, 0)} t)</div>
+        <div class="ll-note">Upright, in sea water, summer zone; a simulator rounding allowance of ${f(ll.draftAllowance * 1000, 0)} mm and ${f(ll.dispAllowance, 0)} t, not a rule figure.</div>
       </div>`
     : '';
   root.innerHTML = `<table class="crit-table">

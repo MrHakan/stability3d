@@ -19,6 +19,7 @@ export const TOPICS = [
 <div class="formula">Trim (m) = Δ · (LCG − LCB) / (100 · MTC)</div>
 <div class="formula">d<sub>F</sub> = d<sub>eq</sub> + (L/2 − LCF)/L · trim &nbsp;&nbsp; d<sub>A</sub> = d<sub>eq</sub> − (L/2 + LCF)/L · trim</div>
 <p>Signs follow the booklet: positions are measured from midship and are <strong>negative aft</strong>; trim is <strong>negative by the stern</strong>. The simulator solves draft and trim together from the booklet's trimmed hydrostatic table (trims −4 m to +1 m), so the result already contains the change of LCB with trim.</p>
+<p><strong>Summer load line.</strong> The ship may not be loaded deeper than her summer draft (17.019 m extreme, from the booklet's ship data; the Load Line Convention fixes it through the freeboard). The check compares the mid draft and the displacement with the summer draft and the displacement the hydrostatic table gives there. It assumes the ship upright in sea water in the summer zone: list, other zones and dock water are not taken into account, and a few millimetres and tonnes are allowed for rounding in the simulator.</p>
 <p><strong>Heavy-weather forward draft.</strong> The booklet requires at least 5.356 m forward in heavy weather to limit bottom slamming. <strong>Propeller immersion</strong> I/D below 100 % means the blade tip leaves the water.</p>`,
   },
   {
@@ -48,7 +49,7 @@ export const TOPICS = [
     html: `
 <p>Liquid in a slack tank moves to the low side when the ship heels. Its centre of gravity shifts, which acts as if the ship's centre of gravity had risen by</p>
 <div class="formula">GGo = Σ (i<sub>T</sub> · ρ) / Δ</div>
-<p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full or empty tank has no free surface. Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
+<p>where i<sub>T</sub> is the transverse moment of inertia of the free surface. A pressed-full tank has no free surface; an empty one has none either, though a booklet may still tabulate a moment for it (this one does for some tanks, and the tank row shows it). Following the booklet, cargo and ballast tanks use the actual inertia at their level, and consumable tanks always use their maximum free-surface moment. Tick <em>Max FSM</em> to apply the maximum to every slack tank.</p>
 <p>The IMO Intact Stability Code (Part B 3.1) treats a tank filled to 98 % or more as nominally full; for nominally full cargo tanks it corrects the initial GM with the 98 % surface at 5° heel and uses the actual liquid shifting moments for the GZ curve. Tanks whose level changes during the voyage are taken at the largest free-surface moment they can reach, or, during transfers, at the level of each stage. Booklets often tabulate an actual and a maximum moment for each tank, as this one does.</p>
 <p>Try the <em>All tanks half full</em> scenario: the same weight with every tank slack gives a much smaller GoM.</p>`,
   },

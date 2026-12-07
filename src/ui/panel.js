@@ -66,14 +66,14 @@ export function createTankPanel(root, model, store) {
         <label class="tank-name" for="${sliderId}" title="${t.name}">${displayName(t)}</label>
         <output class="sr-only" id="${sliderId}-out">0.0 %</output>
         <span class="tank-weight" data-weight>0 t</span>
-        <input class="tank-slider" id="${sliderId}" type="range" min="0" max="${maxFill}" step="0.5" value="0" aria-describedby="${sliderId}-out"${t.group === 'cargo' ? ` title="Cargo tanks are filled to at most ${CARGO_MAX_FILL} %"` : ''}>
+        <input class="tank-slider" id="${sliderId}" type="range" min="0" max="${maxFill}" step="0.1" value="0" aria-describedby="${sliderId}-out ${sliderId}-fsm"${t.group === 'cargo' ? ` title="Cargo tanks are filled to at most ${CARGO_MAX_FILL} %"` : ''}>
         <label class="tank-pct" title="Fill percentage (0–${maxFill} %)"><span class="sr-only">Fill of ${displayName(t)} (%)</span>
           <input type="number" min="0" max="${maxFill}" step="0.1" inputmode="decimal" value="0.0"><span class="tank-unit" aria-hidden="true">%</span>
         </label>
         <label class="tank-sg" title="Specific gravity (${SG_MIN.toFixed(1)}–${SG_MAX.toFixed(1)} t/m³)"><span class="sr-only">Density of ${displayName(t)} (t/m³)</span>
           <input type="number" min="${SG_MIN}" max="${SG_MAX}" step="0.001" inputmode="decimal" value="${defaultSgFor(t).toFixed(3)}">
         </label>
-        <span class="tank-fsm-note" data-fsm-note></span>
+        <span class="tank-fsm-note" id="${sliderId}-fsm"><span data-fsm-note></span><span class="sr-only" data-fsm-why></span></span>
         <span class="tank-msg" data-msg role="alert"></span>`;
       const slider = row.querySelector('.tank-slider');
       const pct = row.querySelector('.tank-pct input');
@@ -81,8 +81,9 @@ export function createTankPanel(root, model, store) {
       const out = row.querySelector(`#${sliderId}-out`);
       const weight = row.querySelector('[data-weight]');
       const fsmNote = row.querySelector('[data-fsm-note]');
+      const fsmWhy = row.querySelector('[data-fsm-why]');
       const msg = row.querySelector('[data-msg]');
-      const entry = { row, slider, pct, sg, out, weight, fsmNote, msg };
+      const entry = { row, slider, pct, sg, out, weight, fsmNote, fsmWhy, msg };
       const selectThis = () => store.set('selectedTank', t.id);
       row.addEventListener('pointerdown', selectThis);
       // Any control in the row (slider, fill or density) selects the tank, so Shift-Tab moves the highlight too.
@@ -105,6 +106,7 @@ export function createTankPanel(root, model, store) {
       pct.addEventListener('change', () => {
         const v = parseFill(pct.value);
         if (!Number.isFinite(v)) {
+          clearRowMsg(entry);
           pct.value = store.fillOf(t.id).toFixed(1);
           return;
         }
@@ -123,8 +125,8 @@ export function createTankPanel(root, model, store) {
       const commitSg = () => {
         const parsed = parseTankSg(sg.value);
         if (!parsed.ok) {
+          // The value is put back to a valid one, so the field is not marked invalid: the message says why.
           sg.value = currentSg(t).toFixed(3);
-          sg.setAttribute('aria-invalid', 'true');
           msg.textContent = parsed.reason;
           return;
         }
@@ -158,10 +160,13 @@ export function createTankPanel(root, model, store) {
       const w = it?.weight ?? 0;
       r.weight.textContent = `${fmt(w)} t`;
       const emptyBookletFsm = Boolean(it && it.weight <= 0 && it.fsm > 0);
-      r.fsmNote.textContent = emptyBookletFsm ? `FSM ${fmt(it.fsm, 0)} t·m (booklet)` : '';
-      r.fsmNote.title = emptyBookletFsm
-        ? 'Conservative free-surface moment carried by the booklet for this empty tank; editing the tank clears it.'
-        : '';
+      const fsmText = emptyBookletFsm ? `FSM ${fmt(it.fsm, 0)} t·m (booklet)` : '';
+      if (r.fsmNote.textContent !== fsmText) {
+        const why = emptyBookletFsm ? 'Conservative free-surface moment carried by the booklet for this empty tank; editing the tank clears it.' : '';
+        r.fsmNote.textContent = fsmText;
+        r.fsmNote.title = why;
+        r.fsmWhy.textContent = why ? ` ${why}` : '';
+      }
       r.row.classList.toggle('selected', id === state.selectedTank);
       r.row.classList.toggle('slack', fill > 2 && fill < 95);
       totals[t.group] = (totals[t.group] ?? 0) + w;
